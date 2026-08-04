@@ -1,0 +1,52 @@
+[project]
+name = "tool-augmented-foundation-model"
+version = "0.1.0"
+description = "Transforming pretrained LLMs into multimodal foundation models through tool-augmented reasoning and specialized expert models."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]>=0.141.1",
+    "httpx>=0.28.1",
+    "mypy>=2.3.0",
+    "pre-commit>=4.6.1",
+    "pytest>=9.1.1",
+    "python-dotenv>=1.2.2",
+    "ruff>=0.16.1",
+    "uvicorn>=0.52.1",
+]
+
+[tool.ruff]
+src = ["tgm"]
+line-length = 88
+indent-width = 4
+target-version = "py39"
+
+[tool.ruff.lint]
+select = [
+    "D",  # pydocstyle
+]
+ignore = [
+    "D100",  # Ignore "Missing docstring in public module"
+    "D101",  # Ignore "Missing docstring in public class"
+    "D102",  # Ignore "Missing docstring in public method"
+    "D103",  # Ignore "Missing docstring in public function"
+    "D104",  # Ignore "Missing docstring in public package"
+    "D105",  # Ignore "Missing docstring in magic method"
+    "D107",  # Ignore "Missing docstring in __init__"
+    "D205",  # Ignore "blank line required between summary line and description"
+]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+explicit_package_bases = true
+mypy_path = "."
+namespace_packages = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["server/test"]
