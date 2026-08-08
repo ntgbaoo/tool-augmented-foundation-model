@@ -5,7 +5,9 @@ description = "Transforming pretrained LLMs into multimodal foundation models th
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "celery[redis]>=5.4.0",
     "fastapi[standard]>=0.141.1",
+    "flower>=2.0.0",
     "httpx>=0.28.1",
     "mypy>=2.3.0",
     "pre-commit>=4.6.1",
@@ -46,6 +48,10 @@ convention = "google"
 explicit_package_bases = true
 mypy_path = "."
 namespace_packages = true
+
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*", "flower", "flower.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
