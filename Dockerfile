@@ -11,4 +11,4 @@ WORKDIR /server
 RUN uv sync --frozen --no-cache
 
 # Run the application.
-CMD ["/server/.venv/bin/uvicorn", "server.src.main:application", "--port", "8000", "--host", "0.0.0.0"]
+CMD ["/server/.venv/bin/uvicorn", "server.src.main:create_app", "--port", "8000", "--host", "0.0.0.0"]

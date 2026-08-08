@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [tool.ruff]
-src = ["tgm"]
+src = ["server"]
 line-length = 88
 indent-width = 4
 target-version = "py39"
