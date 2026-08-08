@@ -1,0 +1,117 @@
+# Contributing
+
+Thanks for contributing to `tool-augmented-foundation-model`. This guide covers how to set up the repo locally and verify your changes.
+
+## Repository setup
+
+### Prerequisites
+
+- Python **3.11+** (see `.python-version`)
+- [uv](https://docs.astral.sh/uv/) for dependency management
+- [Docker](https://www.docker.com/) (optional, for containerized runs and local Postgres)
+- [pre-commit](https://pre-commit.com/) (installed via project dependencies)
+
+### Clone and install dependencies
+
+```bash
+git clone <repository-url>
+cd tool-augmented-foundation-model
+uv sync
+```
+
+### Environment variables
+
+Create a `.env` file in the project root (it is gitignored). Example:
+
+```bash
+# App
+HTTP_SERVER_PORT=8000
+WORKER_PER_CORE=1
+
+# Postgres (used by docker-compose)
+DB_USER=tool_augmented_foundation_model
+DB_PASSWORD=<your-password>
+DB_NAME=tool_augmented_foundation_model
+
+# pgAdmin (optional, for local DB UI)
+PGADMIN_EMAIL=<your-email>
+PGADMIN_PASSWORD=<your-password>
+```
+
+`GlobalConfig` loads these values at startup via `python-dotenv`.
+
+### Run the API locally
+
+```bash
+# Option 1: run via main entrypoint
+uv run python -m server.src.main
+
+# Option 2: run via uvicorn directly (useful for hot reload)
+uv run uvicorn server.src.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
+```
+
+Verify the health endpoint:
+
+```bash
+curl http://localhost:8000/health
+# {"status":"healthy"}
+```
+
+API docs are available at `http://localhost:8000/docs`.
+
+### Run with Docker
+
+Build and run the server image:
+
+```bash
+docker build -t tool-augmented-foundation-model .
+docker run -p 8000:8000 tool-augmented-foundation-model
+```
+
+Then query:
+
+```bash
+curl http://localhost:8000/health
+```
+
+### Run database services (optional)
+
+Postgres and pgAdmin are defined in `docker-compose.yml`:
+
+```bash
+docker compose up -d db pgadmin
+```
+
+- Postgres: `localhost:5432`
+- pgAdmin: `http://localhost:5050`
+
+Ensure the database variables in `.env` match the values used by `docker-compose.yml`.
+
+### Run tests
+
+```bash
+uv run pytest server/test/
+```
+
+Integration tests for the health endpoint live in `server/test/integration_test/test_health_endpoint.py`.
+
+### Pre-commit hooks
+
+Install hooks once after cloning:
+
+```bash
+uv run pre-commit install
+```
+
+Hooks run linting, formatting, pytest, and mypy. Run manually with:
+
+```bash
+uv run pre-commit run --all-files
+```
+
+## Development workflow
+
+1. Create a branch named `<issue-number>-<short-description>`.
+1. Make your changes and add tests where appropriate.
+1. Run `uv run pytest server/test/` and pre-commit checks.
+1. Open a pull request using the template in `.github/pull_request_template.md`.
