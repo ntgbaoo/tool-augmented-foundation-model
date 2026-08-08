@@ -1,0 +1,115 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run application",
+      "dependsOn": [
+        "Start server",
+        "Start worker",
+        "Start scheduler"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "Start server",
+      "type": "shell",
+      "command": "make server",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "application"
+      },
+      "problemMatcher": {
+        "owner": "uvicorn",
+        "pattern": {
+          "regexp": "."
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Uvicorn running",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "Start worker",
+      "type": "shell",
+      "command": "make worker",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "application"
+      },
+      "problemMatcher": {
+        "owner": "celery-worker",
+        "pattern": {
+          "regexp": "."
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "celery",
+          "endsPattern": "ready\\."
+        }
+      }
+    },
+    {
+      "label": "Start scheduler",
+      "type": "shell",
+      "command": "make scheduler",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "application"
+      },
+      "problemMatcher": {
+        "owner": "celery-beat",
+        "pattern": {
+          "regexp": "."
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "celery beat",
+          "endsPattern": "beat: Starting"
+        }
+      }
+    },
+    {
+      "label": "Run Flower",
+      "type": "shell",
+      "command": "make flower",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "flower"
+      },
+      "problemMatcher": {
+        "owner": "flower",
+        "pattern": {
+          "regexp": "."
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "flower",
+          "endsPattern": "Visit me at"
+        }
+      }
+    }
+  ]
+}
