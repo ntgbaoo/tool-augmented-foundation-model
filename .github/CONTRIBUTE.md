@@ -36,17 +36,47 @@ DB_NAME=tool_augmented_foundation_model
 # pgAdmin (optional, for local DB UI)
 PGADMIN_EMAIL=<your-email>
 PGADMIN_PASSWORD=<your-password>
+
+# Celery (Redis broker and result backend)
+CELERY_BROKER_URL=redis://localhost:6379/0
+CELERY_RESULT_BACKEND=redis://localhost:6379/0
 ```
 
 `GlobalConfig` loads these values at startup via `python-dotenv`.
 
-### Run the API locally
+### Run infrastructure services
+
+Start Postgres, Redis, and pgAdmin:
 
 ```bash
-# Option 1: run via main entrypoint
-uv run python -m server.src.main
+make infra
+# or: docker compose up -d db redis pgadmin
+```
 
-# Option 2: run via uvicorn directly (useful for hot reload)
+- Postgres: `localhost:5432`
+- Redis: `localhost:6379`
+- pgAdmin: `http://localhost:5050`
+
+### Run the application locally
+
+Use Make targets in separate terminals:
+
+```bash
+make server     # FastAPI app on http://localhost:8000
+make worker     # Celery worker
+make scheduler  # Celery Beat (periodic tasks)
+make flower     # Flower monitoring UI on http://localhost:5555
+```
+
+In Cursor/VS Code, use **Command+Shift+P → Tasks: Run Task**:
+
+- **Run application** — starts server, worker, and scheduler in separate terminals
+- **Run Flower** — starts the Celery monitoring UI
+
+Or run the server directly:
+
+```bash
+uv run python -m server.src.main
 uv run uvicorn server.src.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
 ```
 
@@ -76,16 +106,11 @@ curl http://localhost:8000/health
 
 ### Run database services (optional)
 
-Postgres and pgAdmin are defined in `docker-compose.yml`:
+If you only need Postgres/pgAdmin without Redis:
 
 ```bash
 docker compose up -d db pgadmin
 ```
-
-- Postgres: `localhost:5432`
-- pgAdmin: `http://localhost:5050`
-
-Ensure the database variables in `.env` match the values used by `docker-compose.yml`.
 
 ### Run tests
 

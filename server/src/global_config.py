@@ -19,3 +19,13 @@ class GlobalConfig:
         # App
         self.worker_per_core = int(os.getenv('WORKER_PER_CORE', '1'))
         self.http_server_port = int(os.getenv('HTTP_SERVER_PORT', '8000'))
+
+        # Celery
+        self.celery_broker_url = os.getenv(
+            'CELERY_BROKER_URL',
+            'redis://localhost:6379/0',
+        )
+        self.celery_result_backend = os.getenv(
+            'CELERY_RESULT_BACKEND',
+            'redis://localhost:6379/0',
+        )
