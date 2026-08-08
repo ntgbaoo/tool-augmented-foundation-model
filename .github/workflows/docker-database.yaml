@@ -1,0 +1,48 @@
+name: Docker Database Build
+
+on:     # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  docker-database-build:
+    runs-on: ubuntu-latest
+
+    env:
+      DB_USER: ci_user
+      DB_PASSWORD: ci_password
+      DB_NAME: ci_db
+      PGADMIN_EMAIL: ci-admin@example.com
+      PGADMIN_PASSWORD: ci_password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker compose config
+        run: docker compose -f docker-compose.yml config
+
+      - name: Start database services
+        run: docker compose -f docker-compose.yml up -d db pgadmin
+
+      - name: Wait for Postgres to be ready
+        run: |
+          for i in $(seq 1 30); do
+            if docker compose -f docker-compose.yml exec -T db pg_isready -U "$DB_USER" -d "$DB_NAME"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Postgres did not become ready in time"
+          docker compose -f docker-compose.yml logs db
+          exit 1
+
+      - name: Stop database services
+        if: always()
+        run: docker compose -f docker-compose.yml down -v

@@ -1,0 +1,44 @@
+name: Unit Tests and Formatting
+
+on:     # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    env:
+      UV_CACHE_DIR: /tmp/.uv-cache
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Check import sorting
+        run: uv run pre-commit run isort --all-files
+
+      - name: Check markdown formatting
+        run: uv run pre-commit run mdformat --all-files
+
+      - name: Run unit tests
+        run: uv run pytest server/test/
