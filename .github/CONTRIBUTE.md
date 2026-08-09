@@ -150,7 +150,7 @@ ______________________________________________________________________
 
 1. AWS Console → **EC2 → Launch instance**
 1. **Name:** e.g. `tool-augmented-foundation-model-dev`
-1. **AMI:** Ubuntu Server (official Ubuntu AMI)
+1. **AMI:** Ubuntu Server **or** Amazon Linux (see SSH user below)
 1. **Instance type:** `t3.micro` (or `t3.small` if memory is tight)
 1. **Key pair:** Create a new key pair → download the `.pem` file
    - Store it locally (e.g. `env/tool-augmented-foundation-model.pem`)
@@ -169,13 +169,18 @@ After launch, note:
 | **Public IP**   | Instance details (changes on stop/start unless you use Elastic IP) |
 | **Region**      | Top-right of AWS Console, e.g. `us-east-1`                         |
 
-**SSH user for Ubuntu AMI:** `ubuntu`
+**SSH user (`EC2_USER` secret):**
+
+| AMI                   | `EC2_USER` |
+| --------------------- | ---------- |
+| Ubuntu                | `ubuntu`   |
+| Amazon Linux 2 / 2023 | `ec2-user` |
 
 Test SSH locally (optional):
 
 ```bash
 chmod 400 env/tool-augmented-foundation-model.pem
-ssh -i env/tool-augmented-foundation-model.pem ubuntu@<EC2_PUBLIC_IP>
+ssh -i env/tool-augmented-foundation-model.pem <EC2_USER>@<EC2_PUBLIC_IP>
 ```
 
 ______________________________________________________________________
@@ -195,13 +200,32 @@ The deploy workflow needs AWS credentials to **start** the EC2 instance and read
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": [
-        "ec2:StartInstances",
-        "ec2:DescribeInstances"
-      ],
-      "Resource": "arn:aws:ec2:*:*:instance/i-XXXXXXXXX"
+      "Action": "ec2:StartInstances",
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:instance/i-XXXXXXXXX"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:DescribeInstances",
+      "Resource": "*"
     }
   ]
+}
+```
+
+Replace `REGION`, `ACCOUNT_ID`, and `i-XXXXXXXXX` with your values. `DescribeInstances` must use `"Resource": "*"` (AWS does not allow scoping it to a single instance ARN).
+
+Optional tighter describe scope:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "ec2:DescribeInstances",
+  "Resource": "*",
+  "Condition": {
+    "StringEquals": {
+      "ec2:InstanceId": "i-XXXXXXXXX"
+    }
+  }
 }
 ```
 
@@ -253,7 +277,7 @@ ______________________________________________________________________
 | `AWS_SECRET_ACCESS_KEY` | IAM user → Secret access key (shown once at creation)                                                              |
 | `AWS_REGION`            | AWS region where EC2 lives, e.g. `us-east-1`                                                                       |
 | `EC2_INSTANCE_ID`       | EC2 → Instances → Instance ID, e.g. `i-0abc123...`                                                                 |
-| `EC2_USER`              | `ubuntu` for official Ubuntu AMI                                                                                   |
+| `EC2_USER`              | `ubuntu` (Ubuntu) or `ec2-user` (Amazon Linux)                                                                     |
 | `EC2_SSH_KEY`           | Full contents of the downloaded `.pem` file, including `-----BEGIN ... KEY-----` and `-----END ... KEY-----` lines |
 | `GHCR_PULL_TOKEN`       | GitHub PAT with `read:packages` (Step 3)                                                                           |
 | `DB_PASSWORD`           | Choose any strong password; written to EC2 `.env` for Postgres at deploy time                                      |
@@ -285,7 +309,7 @@ ______________________________________________________________________
 
 On each deploy, `scripts/ec2-deploy.sh`:
 
-- Installs Docker (if missing)
+- Installs Docker on Ubuntu (`apt`) or Amazon Linux (`dnf`/`yum`) if missing
 - Writes `~/app/.env` (including `APP_IMAGE`, `DB_PASSWORD`, Celery/Redis URLs)
 - Logs in to GHCR
 - Runs `docker compose -f docker-compose.prod.yml pull && up -d`
@@ -309,14 +333,15 @@ ______________________________________________________________________
 
 ### Troubleshooting
 
-| Problem            | Check                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------- |
-| SSH step fails     | Security group allows port 22; `EC2_USER=ubuntu`; `.pem` pasted fully into `EC2_SSH_KEY`                 |
-| `no public IP`     | Instance must be in a public subnet with a public IP assigned                                            |
-| GHCR pull denied   | `GHCR_PULL_TOKEN` has `read:packages`; package linked to repo                                            |
-| Health check fails | Security group allows port 8000; check logs: `sudo docker compose -f ~/app/docker-compose.prod.yml logs` |
-| Out of memory      | Use `t3.small` or stop unused containers                                                                 |
-| Out of disk        | Run `sudo docker system prune -a` on EC2                                                                 |
+| Problem             | Check                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| SSH step fails      | Security group allows port 22; correct `EC2_USER` for AMI; `.pem` pasted fully into `EC2_SSH_KEY`        |
+| `apt-get not found` | Amazon Linux needs `EC2_USER=ec2-user`; re-run deploy after pulling latest `ec2-deploy.sh`               |
+| `no public IP`      | Instance must be in a public subnet with a public IP assigned                                            |
+| GHCR pull denied    | `GHCR_PULL_TOKEN` has `read:packages`; package linked to repo                                            |
+| Health check fails  | Security group allows port 8000; check logs: `sudo docker compose -f ~/app/docker-compose.prod.yml logs` |
+| Out of memory       | Use `t3.small` or stop unused containers                                                                 |
+| Out of disk         | Run `sudo docker system prune -a` on EC2                                                                 |
 
 ## Development workflow
 
