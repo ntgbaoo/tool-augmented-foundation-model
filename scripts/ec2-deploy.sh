@@ -26,7 +26,8 @@ install_docker() {
 
   if command -v apt-get >/dev/null 2>&1; then
     sudo apt-get update
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-plugin curl
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io curl
+    install_docker_compose_plugin
   elif command -v dnf >/dev/null 2>&1; then
     sudo dnf install -y docker curl
     install_docker_compose_plugin
