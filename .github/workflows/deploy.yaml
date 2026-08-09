@@ -39,28 +39,83 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
 
-  # Uncomment when EC2 is ready. Requires GitHub secrets:
-  #   EC2_HOST, EC2_USER, EC2_SSH_KEY, GHCR_PULL_TOKEN (PAT with read:packages)
-  #
-  # deploy:
-  #   needs: build-and-push
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Deploy to EC2
-  #       uses: appleboy/ssh-action@v1
-  #       with:
-  #         host: ${{ secrets.EC2_HOST }}
-  #         username: ${{ secrets.EC2_USER }}
-  #         key: ${{ secrets.EC2_SSH_KEY }}
-  #         script: |
-  #           set -e
-  #           cd ~/app
-  #           echo "${{ secrets.GHCR_PULL_TOKEN }}" | docker login ghcr.io \
-  #             -u ${{ github.actor }} --password-stdin
-  #           export APP_IMAGE=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-  #           grep -q '^APP_IMAGE=' .env && \
-  #             sed -i "s|^APP_IMAGE=.*|APP_IMAGE=${APP_IMAGE}|" .env || \
-  #             echo "APP_IMAGE=${APP_IMAGE}" >> .env
-  #           docker compose -f docker-compose.prod.yml pull
-  #           docker compose -f docker-compose.prod.yml up -d
-  #           curl -f http://localhost:8000/health
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Start EC2 instance and resolve public IP
+        id: ec2
+        run: |
+          aws ec2 start-instances --instance-ids "${{ secrets.EC2_INSTANCE_ID }}"
+          aws ec2 wait instance-running --instance-ids "${{ secrets.EC2_INSTANCE_ID }}"
+          HOST=$(aws ec2 describe-instances \
+            --instance-ids "${{ secrets.EC2_INSTANCE_ID }}" \
+            --query 'Reservations[0].Instances[0].PublicIpAddress' \
+            --output text)
+          if [ -z "${HOST}" ] || [ "${HOST}" = "None" ]; then
+            echo "EC2 instance has no public IP"
+            exit 1
+          fi
+          echo "host=${HOST}" >> "${GITHUB_OUTPUT}"
+
+      - name: Prepare SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Wait for SSH
+        env:
+          EC2_HOST: ${{ steps.ec2.outputs.host }}
+        run: |
+          for _ in $(seq 1 30); do
+            if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
+              -i ~/.ssh/deploy_key \
+              "${{ secrets.EC2_USER }}@${EC2_HOST}" "echo ready"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "SSH not ready"
+          exit 1
+
+      - name: Copy deployment files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ steps.ec2.outputs.host }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          source: docker-compose.prod.yml,scripts/ec2-deploy.sh
+          target: ~/app/
+
+      - name: Bootstrap EC2 and start application
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          APP_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          GHCR_USER: ${{ github.repository_owner }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+        with:
+          host: ${{ steps.ec2.outputs.host }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: APP_IMAGE,DB_PASSWORD,GHCR_USER,GHCR_TOKEN
+          script: |
+            set -e
+            chmod +x ~/app/scripts/ec2-deploy.sh
+            DEPLOY_DIR=~/app ~/app/scripts/ec2-deploy.sh
+
+      - name: Print application URL
+        run: |
+          echo "Application URL: http://${{ steps.ec2.outputs.host }}:8000/health"

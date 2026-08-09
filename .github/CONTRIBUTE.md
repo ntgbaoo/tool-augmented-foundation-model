@@ -136,42 +136,212 @@ uv run pre-commit run --all-files
 
 ## Deployment
 
-### Publish image to GHCR
+This project deploys via GitHub Actions (`.github/workflows/deploy.yaml`):
 
-Trigger manually from GitHub Actions → **Deploy** → **Run workflow**.
+1. Build and push a Docker image to **GHCR**
+1. Start the EC2 instance (if stopped)
+1. SSH into EC2, install Docker, pull the image, and run `docker-compose.prod.yml`
 
-The workflow builds the Docker image and pushes to:
+Trigger: **Actions → Deploy → Run workflow** (manual only).
 
-- `ghcr.io/ntgbaoo/tool-augmented-foundation-model:latest`
-- `ghcr.io/ntgbaoo/tool-augmented-foundation-model:<commit-sha>`
+______________________________________________________________________
 
-### Run on EC2
+### Step 1: Create an EC2 instance (one-time)
 
-1. Install Docker and Docker Compose on the EC2 instance.
-1. Copy `docker-compose.prod.yml` to the server (e.g. `~/app/`).
-1. Create `~/app/.env` with at least:
+1. AWS Console → **EC2 → Launch instance**
+1. **Name:** e.g. `tool-augmented-foundation-model-dev`
+1. **AMI:** Ubuntu Server **or** Amazon Linux (see SSH user below)
+1. **Instance type:** `t3.micro` (or `t3.small` if memory is tight)
+1. **Key pair:** Create a new key pair → download the `.pem` file
+   - Store it locally (e.g. `env/tool-augmented-foundation-model.pem`)
+   - **Never commit** `.pem` files to git
+1. **Network settings → Security group:** allow inbound:
+   - **SSH (22)** — restrict to your IP if possible
+   - **Custom TCP (8000)** — for the API (restrict while testing if possible)
+1. **Storage:** 8 GiB gp3 is enough for dev
+1. **Launch instance**
+
+After launch, note:
+
+| Value           | Where to find it                                                   |
+| --------------- | ------------------------------------------------------------------ |
+| **Instance ID** | EC2 → Instances → e.g. `i-0123456789abcdef0`                       |
+| **Public IP**   | Instance details (changes on stop/start unless you use Elastic IP) |
+| **Region**      | Top-right of AWS Console, e.g. `us-east-1`                         |
+
+**SSH user (`EC2_USER` secret):**
+
+| AMI                   | `EC2_USER` |
+| --------------------- | ---------- |
+| Ubuntu                | `ubuntu`   |
+| Amazon Linux 2 / 2023 | `ec2-user` |
+
+Test SSH locally (optional):
 
 ```bash
-APP_IMAGE=ghcr.io/ntgbaoo/tool-augmented-foundation-model:latest
-HTTP_SERVER_PORT=8000
-DB_USER=tool_augmented_foundation_model
-DB_PASSWORD=<your-password>
-DB_NAME=tool_augmented_foundation_model
-CELERY_BROKER_URL=redis://redis:6379/0
-CELERY_RESULT_BACKEND=redis://redis:6379/0
+chmod 400 env/tool-augmented-foundation-model.pem
+ssh -i env/tool-augmented-foundation-model.pem <EC2_USER>@<EC2_PUBLIC_IP>
 ```
 
-4. Log in to GHCR and start services:
+______________________________________________________________________
 
-```bash
-cd ~/app
-echo <GITHUB_PAT> | docker login ghcr.io -u <github-username> --password-stdin
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
-curl http://localhost:8000/health
+### Step 2: Create an IAM user for GitHub Actions
+
+The deploy workflow needs AWS credentials to **start** the EC2 instance and read its public IP.
+
+1. AWS Console → **IAM → Users → Create user**
+1. **User name:** e.g. `github-actions-deploy`
+1. **Do not** enable AWS Management Console access
+1. **Permissions → Create policy → JSON** — replace `i-XXXXXXXXX` with your instance ID:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ec2:StartInstances",
+      "Resource": "arn:aws:ec2:REGION:ACCOUNT_ID:instance/i-XXXXXXXXX"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:DescribeInstances",
+      "Resource": "*"
+    }
+  ]
+}
 ```
 
-EC2 SSH deploy from GitHub Actions is prepared in `.github/workflows/deploy.yaml` but commented out until secrets are configured.
+Replace `REGION`, `ACCOUNT_ID`, and `i-XXXXXXXXX` with your values. `DescribeInstances` must use `"Resource": "*"` (AWS does not allow scoping it to a single instance ARN).
+
+Optional tighter describe scope:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "ec2:DescribeInstances",
+  "Resource": "*",
+  "Condition": {
+    "StringEquals": {
+      "ec2:InstanceId": "i-XXXXXXXXX"
+    }
+  }
+}
+```
+
+5. Name the policy (e.g. `github-actions-ec2-deploy`) and attach it to the user
+1. Open the user → **Security credentials → Access keys → Create access key**
+1. Use case: **Application running outside AWS**
+1. Save both values (secret is shown **once**):
+
+| IAM output        | GitHub secret           |
+| ----------------- | ----------------------- |
+| Access key ID     | `AWS_ACCESS_KEY_ID`     |
+| Secret access key | `AWS_SECRET_ACCESS_KEY` |
+
+______________________________________________________________________
+
+### Step 3: Create a GitHub PAT for GHCR
+
+The EC2 instance pulls images from **GHCR**. Private repo packages require a Personal Access Token.
+
+1. GitHub → your profile **Settings → Developer settings → Personal access tokens**
+1. Create a token (classic or fine-grained)
+1. Required scope: **`read:packages`**
+1. Copy the token → this becomes `GHCR_PULL_TOKEN`
+
+After the first image push, optionally link package access:
+
+- GitHub repo → **Packages** → select the container package → **Package settings** → manage repository access
+
+______________________________________________________________________
+
+### Step 4: Enable GitHub Actions permissions
+
+1. Repo → **Settings → Actions → General**
+1. **Workflow permissions:** select **Read and write permissions**
+1. Save
+
+This allows the workflow to push images to GHCR using `GITHUB_TOKEN` (no secret needed for push).
+
+______________________________________________________________________
+
+### Step 5: Add GitHub repository secrets
+
+1. Repo → **Settings → Secrets and variables → Actions**
+1. Click **New repository secret** for each row below
+
+| Secret name             | How to get the value                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `AWS_ACCESS_KEY_ID`     | IAM user → Security credentials → Access key ID (Step 2)                                                           |
+| `AWS_SECRET_ACCESS_KEY` | IAM user → Secret access key (shown once at creation)                                                              |
+| `AWS_REGION`            | AWS region where EC2 lives, e.g. `us-east-1`                                                                       |
+| `EC2_INSTANCE_ID`       | EC2 → Instances → Instance ID, e.g. `i-0abc123...`                                                                 |
+| `EC2_USER`              | `ubuntu` (Ubuntu) or `ec2-user` (Amazon Linux)                                                                     |
+| `EC2_SSH_KEY`           | Full contents of the downloaded `.pem` file, including `-----BEGIN ... KEY-----` and `-----END ... KEY-----` lines |
+| `GHCR_PULL_TOKEN`       | GitHub PAT with `read:packages` (Step 3)                                                                           |
+| `DB_PASSWORD`           | Choose any strong password; written to EC2 `.env` for Postgres at deploy time                                      |
+
+**Tips:**
+
+- Secret names are **case-sensitive** and must match exactly
+- You cannot view a secret after saving — only update or delete
+- Do not put secrets in `.env` in the repo or commit `.pem` files
+
+______________________________________________________________________
+
+### Step 6: Run the deploy workflow
+
+1. Merge/push the deploy workflow to the default branch
+1. GitHub → **Actions → Deploy → Run workflow**
+1. Wait for both jobs: **build-and-push** and **deploy**
+1. Open the URL from the **Print application URL** step:
+
+```text
+http://<ec2-public-ip>:8000/health
+```
+
+Expected response: `{"status":"healthy"}`
+
+______________________________________________________________________
+
+### What the pipeline does on EC2
+
+On each deploy, `scripts/ec2-deploy.sh`:
+
+- Installs Docker on Ubuntu (`apt`) or Amazon Linux (`dnf`/`yum`) if missing
+- Writes `~/app/.env` (including `APP_IMAGE`, `DB_PASSWORD`, Celery/Redis URLs)
+- Logs in to GHCR
+- Runs `docker compose -f docker-compose.prod.yml pull && up -d`
+- Starts: **server**, **worker**, **scheduler**, **redis**, **postgres**
+- Runs `curl -f http://localhost:8000/health`
+
+______________________________________________________________________
+
+### Day-to-day usage (free tier)
+
+| Action                      | What to do                                                  |
+| --------------------------- | ----------------------------------------------------------- |
+| **Deploy new code**         | Actions → Deploy → Run workflow                             |
+| **Stop EC2 to save hours**  | EC2 Console → Stop instance                                 |
+| **Deploy again after stop** | Run workflow (it starts the instance automatically)         |
+| **New EC2 instance**        | Update `EC2_INSTANCE_ID` (and `EC2_SSH_KEY` if key changed) |
+
+Data on EC2 is ephemeral — stopping or terminating is fine for dev.
+
+______________________________________________________________________
+
+### Troubleshooting
+
+| Problem             | Check                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| SSH step fails      | Security group allows port 22; correct `EC2_USER` for AMI; `.pem` pasted fully into `EC2_SSH_KEY`        |
+| `apt-get not found` | Amazon Linux needs `EC2_USER=ec2-user`; re-run deploy after pulling latest `ec2-deploy.sh`               |
+| `no public IP`      | Instance must be in a public subnet with a public IP assigned                                            |
+| GHCR pull denied    | `GHCR_PULL_TOKEN` has `read:packages`; package linked to repo                                            |
+| Health check fails  | Security group allows port 8000; check logs: `sudo docker compose -f ~/app/docker-compose.prod.yml logs` |
+| Out of memory       | Use `t3.small` or stop unused containers                                                                 |
+| Out of disk         | Run `sudo docker system prune -a` on EC2                                                                 |
 
 ## Development workflow
 
