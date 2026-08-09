@@ -134,6 +134,45 @@ Hooks run linting, formatting, pytest, and mypy. Run manually with:
 uv run pre-commit run --all-files
 ```
 
+## Deployment
+
+### Publish image to GHCR
+
+Trigger manually from GitHub Actions → **Deploy** → **Run workflow**.
+
+The workflow builds the Docker image and pushes to:
+
+- `ghcr.io/ntgbaoo/tool-augmented-foundation-model:latest`
+- `ghcr.io/ntgbaoo/tool-augmented-foundation-model:<commit-sha>`
+
+### Run on EC2
+
+1. Install Docker and Docker Compose on the EC2 instance.
+1. Copy `docker-compose.prod.yml` to the server (e.g. `~/app/`).
+1. Create `~/app/.env` with at least:
+
+```bash
+APP_IMAGE=ghcr.io/ntgbaoo/tool-augmented-foundation-model:latest
+HTTP_SERVER_PORT=8000
+DB_USER=tool_augmented_foundation_model
+DB_PASSWORD=<your-password>
+DB_NAME=tool_augmented_foundation_model
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/0
+```
+
+4. Log in to GHCR and start services:
+
+```bash
+cd ~/app
+echo <GITHUB_PAT> | docker login ghcr.io -u <github-username> --password-stdin
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+curl http://localhost:8000/health
+```
+
+EC2 SSH deploy from GitHub Actions is prepared in `.github/workflows/deploy.yaml` but commented out until secrets are configured.
+
 ## Development workflow
 
 1. Create a branch named `<issue-number>-<short-description>`.
