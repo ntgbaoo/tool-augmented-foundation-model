@@ -1,10 +1,10 @@
-.PHONY: infra server worker scheduler flower
+.PHONY: infra server worker scheduler flower test
 
 infra:
 	docker compose up -d db redis pgadmin
 
 server:
-	uv run uvicorn server.src.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
+	uv run python -m server.src.main
 
 worker:
 	uv run celery -A server.src.celery_app:celery worker --loglevel=info
@@ -14,3 +14,6 @@ scheduler:
 
 flower:
 	uv run celery -A server.src.celery_app:celery flower --port=5555
+
+test:
+	uv run pytest server/test -q
