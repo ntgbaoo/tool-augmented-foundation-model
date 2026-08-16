@@ -27,6 +27,8 @@ Create a `.env` file in the project root (it is gitignored). Example:
 # App
 HTTP_SERVER_PORT=8000
 WORKER_PER_CORE=1
+LOG_LEVEL=DEBUG
+# LOG_LEVEL=INFO
 
 # Postgres (used by docker-compose)
 DB_USER=tool_augmented_foundation_model
@@ -43,6 +45,8 @@ CELERY_RESULT_BACKEND=redis://localhost:6379/0
 ```
 
 `GlobalConfig` loads these values at startup via `python-dotenv`.
+
+Set `LOG_LEVEL=INFO` (or `WARNING`) in `.env` to hide debug logs. Default is `DEBUG`, which shows all levels (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`).
 
 ### Run infrastructure services
 
@@ -77,8 +81,10 @@ Or run the server directly:
 
 ```bash
 uv run python -m server.src.main
-uv run uvicorn server.src.main:create_app --factory --host 0.0.0.0 --port 8000 --reload
+uv run python -m server.src.main
 ```
+
+To auto-restart on file changes during development, add `--reload` to the uvicorn command.
 
 Verify the health endpoint:
 

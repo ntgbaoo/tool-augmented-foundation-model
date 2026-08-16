@@ -3,13 +3,24 @@ from typing import List
 
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
+from server.src.controller.controller_base import ControllerBase, HttpMethod
+from server.src.dto.response.response_base import ResponseBase
 from typing_extensions import Optional, Type
-
-from server.src.controller.ControllerBase import ControllerBase, HttpMethod
-from server.src.dto.response.ResponseBase import ResponseBase
 
 
 class HealthyCheckController(ControllerBase):
+    @property
+    def path(self) -> str:
+        return '/health'
+
+    @property
+    def description(self) -> str:
+        return 'Health check endpoint'
+
+    @property
+    def tags(self) -> List[str]:
+        return ['v1']
+
     @property
     def response_model(self) -> Optional[Type[ResponseBase]]:
         return None
@@ -19,7 +30,7 @@ class HealthyCheckController(ControllerBase):
         return [HttpMethod.GET.value]
 
     def handle(self, request: Request) -> JSONResponse:
-        logging.debug('Health check request received')
+        logging.info('HealthyController: Health check request received')
         return JSONResponse(
             status_code=status.HTTP_200_OK,
             content={'status': 'healthy'},

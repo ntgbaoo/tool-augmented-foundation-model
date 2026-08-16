@@ -1,5 +1,4 @@
 from celery import Celery
-
 from server.src.global_config import GlobalConfig
 
 config = GlobalConfig()

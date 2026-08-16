@@ -1,3 +1,3 @@
-from server.src.tasks import example
+from server.src.tasks import prompt_task
 
-__all__ = ['example']
+__all__ = ['prompt_task']

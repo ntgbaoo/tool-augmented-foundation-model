@@ -1,11 +1,16 @@
 import logging
 import os
+from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
+
+VALID_LOG_LEVELS = frozenset({'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'})
+DEFAULT_LOG_LEVEL = 'DEBUG'
 
 
 class GlobalConfig:
     instance = None
+    _initialized = False
 
     def __new__(cls):
         if cls.instance is None:
@@ -14,8 +19,11 @@ class GlobalConfig:
         return cls.instance
 
     def __init__(self):
+        if GlobalConfig._initialized:
+            return
+
+        GlobalConfig._initialized = True
         load_dotenv(override=True)
-        logging.info('Loaded environment variables from .env file')
         # App
         self.worker_per_core = int(os.getenv('WORKER_PER_CORE', '1'))
         self.http_server_port = int(os.getenv('HTTP_SERVER_PORT', '8000'))
@@ -28,4 +36,33 @@ class GlobalConfig:
         self.celery_result_backend = os.getenv(
             'CELERY_RESULT_BACKEND',
             'redis://localhost:6379/0',
+        )
+
+        # Prompt constraints
+        self.prompt_max_length = int(os.getenv('PROMPT_MAX_LENGTH', '1000'))
+
+        # Postgres
+        self.db_host = os.getenv('DB_HOST', 'localhost')
+        self.db_port = int(os.getenv('DB_PORT', '5432'))
+        self.db_user = os.getenv('DB_USER', '')
+        self.db_password = os.getenv('DB_PASSWORD', '')
+        self.db_name = os.getenv('DB_NAME', '')
+
+        # Logging (default DEBUG shows all levels; set LOG_LEVEL=INFO to reduce noise)
+        log_level = os.getenv('LOG_LEVEL', DEFAULT_LOG_LEVEL).upper()
+        if log_level not in VALID_LOG_LEVELS:
+            logging.warning(
+                'Invalid LOG_LEVEL %r; falling back to %s',
+                log_level,
+                DEFAULT_LOG_LEVEL,
+            )
+            log_level = DEFAULT_LOG_LEVEL
+        self.log_level = log_level
+
+    @property
+    def postgres_database_url(self) -> str:
+        password = quote_plus(self.db_password)
+        return (
+            f'postgresql+psycopg://{self.db_user}:{password}'
+            f'@{self.db_host}:{self.db_port}/{self.db_name}'
         )
