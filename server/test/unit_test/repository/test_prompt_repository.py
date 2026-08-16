@@ -75,6 +75,16 @@ def test_get_prompt_request_returns_model(
     assert model.prompt_request_id == row['prompt_request_id']
 
 
+def test_get_prompt_request_raises_when_row_missing(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    postgres_client.execute_and_fetch_one.return_value = None
+
+    with pytest.raises(RuntimeError, match='Failed to get prompt request'):
+        repository.get_prompt_request(str(uuid4()))
+
+
 def test_save_prompt_response_returns_model(
     repository: PromptRepositoryPostgres,
     postgres_client: MagicMock,
@@ -90,6 +100,19 @@ def test_save_prompt_response_returns_model(
 
     assert model.prompt_response_id == row['prompt_response_id']
     assert model.response == row['response']
+
+
+def test_save_prompt_response_raises_when_row_missing(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    postgres_client.execute_and_fetch_one.return_value = None
+
+    with pytest.raises(RuntimeError, match='Failed to save prompt response'):
+        repository.save_prompt_response(
+            response='done',
+            prompt_request_id=str(uuid4()),
+        )
 
 
 def test_update_prompt_request_status_executes_update(

@@ -124,6 +124,13 @@ docker compose up -d db pgadmin
 uv run pytest server/test/
 ```
 
+Coverage is enforced at 90% via `pyproject.toml`. To generate a local HTML report:
+
+```bash
+uv run pytest server/test/ --cov-report=html
+open htmlcov/index.html
+```
+
 Integration tests for the health endpoint live in `server/test/integration_test/test_health_endpoint.py`.
 
 ### Pre-commit hooks

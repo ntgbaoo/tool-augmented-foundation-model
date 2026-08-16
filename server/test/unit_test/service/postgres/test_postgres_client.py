@@ -1,3 +1,4 @@
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 from server.src.service.postgres.postgres_client import PostgresClient
@@ -16,9 +17,112 @@ class FakeRow:
     _mapping = FakeRowMapping()
 
 
-def test_normalize_row_converts_uuid_values_to_strings() -> None:
+def _mock_engine() -> MagicMock:
+    mock_conn = MagicMock()
+    mock_engine = MagicMock()
+    mock_engine.begin.return_value.__enter__.return_value = mock_conn
+    mock_engine.connect.return_value.__enter__.return_value = mock_conn
+    return mock_engine, mock_conn
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_normalize_row_converts_uuid_values_to_strings(
+    mock_create_engine: MagicMock,
+) -> None:
+    mock_create_engine.return_value = _mock_engine()[0]
+
     normalized = PostgresClient._normalize_row(FakeRow())
 
     assert isinstance(normalized['prompt_request_id'], str)
     assert normalized['prompt'] == 'hello'
     assert normalized['count'] == 1
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_execute_returns_rowcount(mock_create_engine: MagicMock) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.rowcount = 2
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+
+    assert (
+        client.execute('UPDATE prompt_request SET status = :status', {'status': 'done'})
+        == 2
+    )
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_execute_and_fetch_one_returns_normalized_row(
+    mock_create_engine: MagicMock,
+) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.first.return_value = FakeRow()
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+    row = client.execute_and_fetch_one('SELECT 1')
+
+    assert row is not None
+    assert isinstance(row['prompt_request_id'], str)
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_execute_and_fetch_one_returns_none_when_no_row(
+    mock_create_engine: MagicMock,
+) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.first.return_value = None
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+
+    assert client.execute_and_fetch_one('SELECT 1') is None
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_execute_and_fetch_all_returns_normalized_rows(
+    mock_create_engine: MagicMock,
+) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.fetchall.return_value = [FakeRow(), FakeRow()]
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+    rows = client.execute_and_fetch_all('SELECT 1')
+
+    assert len(rows) == 2
+    assert isinstance(rows[0]['prompt_request_id'], str)
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_executemany_runs_batch(mock_create_engine: MagicMock) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+    client.executemany(
+        'INSERT INTO prompt_request (prompt) VALUES (:prompt)',
+        [{'prompt': 'a'}, {'prompt': 'b'}],
+    )
+
+    mock_conn.execute.assert_called_once()
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_dispose_closes_engine(mock_create_engine: MagicMock) -> None:
+    mock_engine, _ = _mock_engine()
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+    client.dispose()
+
+    mock_engine.dispose.assert_called_once_with()
