@@ -13,6 +13,7 @@ dependencies = [
     "pre-commit>=4.6.1",
     "psycopg[binary]>=3.3.4",
     "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "python-dotenv>=1.2.2",
     "ruff>=0.16.1",
@@ -60,4 +61,12 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["server/test"]
-addopts = "-n auto --dist loadfile"
+addopts = "-n auto --dist loadfile --cov=server/src --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+source = ["server/src"]
+parallel = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
