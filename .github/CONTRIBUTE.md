@@ -124,7 +124,22 @@ docker compose up -d db pgadmin
 uv run pytest server/test/
 ```
 
+Coverage is enforced at 90% via `pyproject.toml`. To generate a local HTML report:
+
+```bash
+uv run pytest server/test/ --cov-report=html
+open htmlcov/index.html
+```
+
 Integration tests for the health endpoint live in `server/test/integration_test/test_health_endpoint.py`.
+
+### SonarCloud
+
+CI uploads `coverage.xml` to SonarCloud after unit tests (`sonar-project.properties`). Add a repository secret:
+
+- `SONAR_TOKEN` — token from [SonarCloud](https://sonarcloud.io) → My Account → Security
+
+If the SonarCloud project key differs from `ntgbaoo_tool-augmented-foundation-model`, update `sonar-project.properties` to match the project in SonarCloud.
 
 ### Pre-commit hooks
 
