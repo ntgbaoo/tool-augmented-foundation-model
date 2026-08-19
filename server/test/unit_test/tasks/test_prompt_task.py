@@ -7,6 +7,7 @@ from server.src.model.prompt_model import (
     PromptRequestStatus,
     PromptResponseModel,
 )
+from server.src.service.llm.chain.base import ChainType
 from server.src.tasks import prompt_task
 
 
@@ -36,6 +37,9 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
 
     service_container = MagicMock()
     service_container.prompt_repository = repository
+    service_container.llm_service.generate_response.return_value = (
+        prompt_response_model.response
+    )
 
     with patch.object(
         prompt_task.ServiceContainer,
@@ -55,3 +59,7 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
         prompt_request_model.prompt_request_id,
         PromptRequestStatus.COMPLETED,
     )
+    service_container.llm_service.generate_response.assert_called_once()
+    call_kwargs = service_container.llm_service.generate_response.call_args.kwargs
+    assert call_kwargs['prompt'] == prompt_request_model.prompt
+    assert call_kwargs['chain_type'] == ChainType.SIMPLE_CHAIN
