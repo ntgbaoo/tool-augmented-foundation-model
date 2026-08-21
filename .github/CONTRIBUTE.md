@@ -21,32 +21,57 @@ uv sync
 
 ### Environment variables
 
-Create a `.env` file in the project root (it is gitignored). Example:
+Create a `.env` file in the project root (it is gitignored). Copy from the committed template:
 
 ```bash
-# App
-HTTP_SERVER_PORT=8000
-WORKER_PER_CORE=1
-LOG_LEVEL=DEBUG
-# LOG_LEVEL=INFO
-
-# Postgres (used by docker-compose)
-DB_USER=tool_augmented_foundation_model
-DB_PASSWORD=<your-password>
-DB_NAME=tool_augmented_foundation_model
-
-# pgAdmin (optional, for local DB UI)
-PGADMIN_EMAIL=<your-email>
-PGADMIN_PASSWORD=<your-password>
-
-# Celery (Redis broker and result backend)
-CELERY_BROKER_URL=redis://localhost:6379/0
-CELERY_RESULT_BACKEND=redis://localhost:6379/0
+cp env-template.txt .env
 ```
 
-`GlobalConfig` loads these values at startup via `python-dotenv`.
+Fill in your local values. See [`env-template.txt`](../env-template.txt) for all supported keys. `GlobalConfig` loads these at startup via `python-dotenv`.
 
-Set `LOG_LEVEL=INFO` (or `WARNING`) in `.env` to hide debug logs. Default is `DEBUG`, which shows all levels (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`).
+| Variable                | Description                                                          |
+| ----------------------- | -------------------------------------------------------------------- |
+| `HTTP_SERVER_PORT`      | FastAPI port (default `8000`)                                        |
+| `WORKER_PER_CORE`       | Uvicorn workers per CPU core (default `1`)                           |
+| `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (default `DEBUG`) |
+| `DB_HOST`               | Postgres host (default `localhost`)                                  |
+| `DB_PORT`               | Postgres port (default `5432`)                                       |
+| `DB_USER`               | Postgres user                                                        |
+| `DB_PASSWORD`           | Postgres password                                                    |
+| `DB_NAME`               | Postgres database name                                               |
+| `PGADMIN_EMAIL`         | pgAdmin login email (optional, local docker-compose)                 |
+| `PGADMIN_PASSWORD`      | pgAdmin login password (optional)                                    |
+| `CELERY_BROKER_URL`     | Redis broker URL (default `redis://localhost:6379/0`)                |
+| `CELERY_RESULT_BACKEND` | Celery result backend URL                                            |
+| `PROMPT_MAX_LENGTH`     | Max prompt length (default `1000`)                                   |
+| `APP_IMAGE`             | Container image for deploy (e.g. GHCR)                               |
+| `GOOGLE_API_KEY`        | Google Gemini API key for LLM calls                                  |
+
+Set `LOG_LEVEL=INFO` (or `WARNING`) to hide debug logs. Default is `DEBUG`, which shows all levels.
+
+#### LangSmith tracing (optional)
+
+Add these to `.env` to trace LangChain LLM calls in [LangSmith](https://smith.langchain.com):
+
+| Variable             | Description                                             |
+| -------------------- | ------------------------------------------------------- |
+| `LANGSMITH_TRACING`  | Set to `true` to enable tracing                         |
+| `LANGSMITH_API_KEY`  | API key from LangSmith → Settings → API Keys            |
+| `LANGSMITH_PROJECT`  | Project name in LangSmith                               |
+| `LANGSMITH_ENDPOINT` | Optional; defaults to `https://api.smith.langchain.com` |
+
+Example:
+
+```bash
+LANGSMITH_TRACING=true
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+LANGSMITH_API_KEY=<your-langsmith-api-key>
+LANGSMITH_PROJECT=<your-project-name>
+```
+
+LangChain reads these from the environment when the server or Celery worker starts. Restart `make server` and `make worker` after updating `.env`.
+
+Leave `LANGSMITH_TRACING` unset or set to `false` for local dev without LangSmith. Do not commit API keys.
 
 ### Run infrastructure services
 
