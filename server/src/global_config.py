@@ -9,6 +9,17 @@ DEFAULT_LOG_LEVEL = 'DEBUG'
 
 
 class GlobalConfig:
+    r"""Global configuration for the application.
+
+    This class is a singleton that loads the environment variables from the .env file
+    and provides a way to access the configuration values.
+
+    The configuration values are loaded from the .env file and are available as properties
+    of the class.
+
+    The configuration values are loaded from the .env file and are available as properties
+    """
+
     instance = None
     _initialized = False
 
@@ -41,6 +52,9 @@ class GlobalConfig:
         # Prompt constraints
         self.prompt_max_length = int(os.getenv('PROMPT_MAX_LENGTH', '1000'))
 
+        # LLM
+        self.google_api_key = os.getenv('GOOGLE_API_KEY', '')
+
         # Postgres
         self.db_host = os.getenv('DB_HOST', 'localhost')
         self.db_port = int(os.getenv('DB_PORT', '5432'))
@@ -66,3 +80,9 @@ class GlobalConfig:
             f'postgresql+psycopg://{self.db_user}:{password}'
             f'@{self.db_host}:{self.db_port}/{self.db_name}'
         )
+
+    @property
+    def llm_api_key_vault(self) -> dict[str, str]:
+        return {
+            'gemini': self.google_api_key,
+        }

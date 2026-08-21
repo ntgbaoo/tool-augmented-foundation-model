@@ -2,10 +2,11 @@ import logging
 import os
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from server.src.controller.health_check_controller import HealthyCheckController
 from server.src.controller.prompt_controller import PromptController
+from server.src.exception.base import AppError, ErrorCode
 from server.src.global_config import GlobalConfig
 from server.src.service.postgres.postgres_client import PostgresClient
 from server.src.service.postgres.schema_builder import SchemaBuilder
@@ -30,18 +31,21 @@ def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
     builder.build()
 
 
-async def log_unhandled_exceptions(
-    request: Request,
-    exc: Exception,
-) -> JSONResponse:
+def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    if isinstance(exc, AppError):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={'code': exc.code.value, 'detail': exc.message},
+        )
     logging.exception(
-        'Unhandled exception on %s %s',
-        request.method,
-        request.url.path,
+        f'Unhandled exception on {request.method} {request.url.path}: {exc}',
     )
     return JSONResponse(
-        status_code=500,
-        content={'detail': str(exc)},
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            'code': ErrorCode.INTERNAL_ERROR.value,
+            'detail': 'Internal server error',
+        },
     )
 
 
@@ -49,7 +53,7 @@ def create_app() -> FastAPI:
     configure_logging(GLOBAL_CONFIG.log_level)
     service_container = ServiceContainer.get()
     app = FastAPI()
-    app.add_exception_handler(Exception, log_unhandled_exceptions)
+    app.add_exception_handler(Exception, global_exception_handler)
 
     controllers = [
         HealthyCheckController(),

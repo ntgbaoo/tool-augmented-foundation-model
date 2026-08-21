@@ -3,10 +3,12 @@ from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import pytest
 from celery.exceptions import TimeoutError
 from fastapi import status
 from server.src.controller.prompt_controller import PromptController
 from server.src.dto.request.prompt_request import PromptRequest
+from server.src.exception.task_exception import PromptTaskTimeoutException
 from server.src.model.prompt_model import PromptRequestModel, PromptRequestStatus
 
 
@@ -45,7 +47,7 @@ def test_handle_returns_task_result_on_success() -> None:
     assert json.loads(response.body) == task_result
 
 
-def test_handle_returns_504_on_task_timeout() -> None:
+def test_handle_raises_prompt_task_timeout_on_celery_timeout() -> None:
     repository = MagicMock()
     repository.initialize_prompt_request.return_value = _prompt_request_model()
     async_result = MagicMock()
@@ -56,7 +58,5 @@ def test_handle_returns_504_on_task_timeout() -> None:
         return_value=async_result,
     ):
         controller = PromptController(repository)
-        response = controller.handle(PromptRequest(prompt='hello'))
-
-    assert response.status_code == status.HTTP_504_GATEWAY_TIMEOUT
-    assert json.loads(response.body) == {'detail': 'Prompt processing timed out'}
+        with pytest.raises(PromptTaskTimeoutException):
+            controller.handle(PromptRequest(prompt='hello'))

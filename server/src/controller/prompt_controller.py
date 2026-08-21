@@ -8,6 +8,7 @@ from server.src.controller.controller_base import ControllerBase, HttpMethod
 from server.src.dto.request.prompt_request import PromptRequest
 from server.src.dto.response.prompt_response import PromptResponse
 from server.src.dto.response.response_base import ResponseBase
+from server.src.exception.task_exception import PromptTaskTimeoutException
 from server.src.repository.prompt_repository import PromptRepositoryBase
 from server.src.tasks.prompt_task import process_prompt_request
 
@@ -49,16 +50,22 @@ class PromptController(ControllerBase[PromptRequest]):
         )
 
         try:
+            logging.info(
+                f'PromptController: waiting for task result for {prompt_request_model.prompt_request_id}',
+            )
             task_result = async_result.get(timeout=PROMPT_TASK_TIMEOUT_SECONDS)
-        except TimeoutError:
+        except TimeoutError as e:
             logging.error(
-                'PromptController: task timed out for %s',
-                prompt_request_model.prompt_request_id,
+                f'PromptController: task timed out for {prompt_request_model.prompt_request_id}',
             )
-            return JSONResponse(
-                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                content={'detail': 'Prompt processing timed out'},
+            raise PromptTaskTimeoutException(
+                f'Internal server error. Please try again later.',
+            ) from e
+        except Exception as e:
+            logging.error(
+                f'PromptController: unexpected error for {prompt_request_model.prompt_request_id}: {e}',
             )
+            raise e from e
 
         return JSONResponse(
             status_code=status.HTTP_200_OK,
