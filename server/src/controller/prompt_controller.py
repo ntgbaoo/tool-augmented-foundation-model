@@ -1,8 +1,8 @@
 import logging
-from http import HTTPStatus
 from typing import List, Optional, Type
 
 from celery.exceptions import TimeoutError
+from fastapi import status
 from fastapi.responses import JSONResponse
 from server.src.controller.controller_base import ControllerBase, HttpMethod
 from server.src.dto.request.prompt_request import PromptRequest
@@ -68,6 +68,6 @@ class PromptController(ControllerBase[PromptRequest]):
             raise e from e
 
         return JSONResponse(
-            status_code=HTTPStatus.OK.value,
+            status_code=status.HTTP_200_OK,
             content=task_result,
         )

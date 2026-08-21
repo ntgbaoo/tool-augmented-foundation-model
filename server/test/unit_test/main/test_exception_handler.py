@@ -1,6 +1,4 @@
-from http import HTTPStatus
-
-from fastapi import FastAPI
+from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
 from server.src.exception.base import ErrorCode
 from server.src.exception.llm_exception import (
@@ -14,7 +12,7 @@ from server.src.main import global_exception_handler
 def test_app_error_subclass_has_fixed_status_and_code() -> None:
     exc = LLMProviderException('Gemini failed')
 
-    assert exc.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
+    assert exc.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert exc.code == ErrorCode.INTERNAL_ERROR
     assert exc.message == 'Gemini failed'
     assert str(exc) == 'Gemini failed'
@@ -23,7 +21,7 @@ def test_app_error_subclass_has_fixed_status_and_code() -> None:
 def test_prompt_task_timeout_exception_message() -> None:
     exc = PromptTaskTimeoutException('request-id')
 
-    assert exc.status_code == HTTPStatus.GATEWAY_TIMEOUT
+    assert exc.status_code == status.HTTP_504_GATEWAY_TIMEOUT
     assert exc.code == ErrorCode.TASK_TIMEOUT
     assert exc.message == 'request-id'
 
@@ -39,7 +37,7 @@ def test_global_exception_handler_returns_app_error_payload() -> None:
     client = TestClient(app, raise_server_exceptions=False)
     response = client.get('/llm-error')
 
-    assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR.value
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert response.json() == {
         'code': ErrorCode.INTERNAL_ERROR.value,
         'detail': 'bad provider',
@@ -57,7 +55,7 @@ def test_global_exception_handler_returns_500_for_unhandled_errors() -> None:
     client = TestClient(app, raise_server_exceptions=False)
     response = client.get('/boom')
 
-    assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR.value
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert response.json() == {
         'code': ErrorCode.INTERNAL_ERROR.value,
         'detail': 'Internal server error',
@@ -75,7 +73,7 @@ def test_global_exception_handler_returns_504_for_task_timeout() -> None:
     client = TestClient(app, raise_server_exceptions=False)
     response = client.get('/timeout')
 
-    assert response.status_code == HTTPStatus.GATEWAY_TIMEOUT.value
+    assert response.status_code == status.HTTP_504_GATEWAY_TIMEOUT
     assert response.json() == {
         'code': ErrorCode.TASK_TIMEOUT.value,
         'detail': 'timed out',

@@ -13,7 +13,6 @@ class ServiceContainer:
     r"""Service container for the application.
 
     This class is responsible for creating and managing the services for the application.
-
     """
 
     def __init__(self, global_config: GlobalConfig):

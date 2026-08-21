@@ -1,3 +1,5 @@
+import logging
+
 from langchain_core.language_models.chat_models import BaseChatModel
 from server.src.exception.base import AppError
 from server.src.exception.llm_exception import LLMProviderException
@@ -27,11 +29,22 @@ class LLMService:
     def generate_response(
         self, prompt: str, spec: ModelSpec, chain_type: ChainType
     ) -> str:
+        r"""Generate a response from the LLM.
+
+        Args:
+            prompt: The prompt to generate a response from.
+            spec: The model specification.
+            chain_type: The type of chain to use.
+        """
+        logging.info(f'LLMService: Generating response from LLM for prompt: {prompt}')
         model = self._get_model(spec)
         chain = self._chain_factory.create(chain_type, model)
         try:
+            logging.info(f'LLMService: Invoking chain for prompt: {prompt}')
             return chain.invoke({'input': prompt})
-        except AppError:
+        except AppError as e:
+            logging.error(f'LLMService: App error occurred for prompt: {prompt}: {e}')
             raise
         except Exception as exc:
+            logging.error(f'LLMService: Exception occurred for prompt: {prompt}: {exc}')
             raise LLMProviderException(str(exc)) from exc

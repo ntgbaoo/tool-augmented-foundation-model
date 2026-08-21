@@ -1,9 +1,8 @@
 import logging
 import os
-from http import HTTPStatus
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from server.src.controller.health_check_controller import HealthyCheckController
 from server.src.controller.prompt_controller import PromptController
@@ -35,14 +34,14 @@ def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
 def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     if isinstance(exc, AppError):
         return JSONResponse(
-            status_code=exc.status_code.value,
+            status_code=exc.status_code,
             content={'code': exc.code.value, 'detail': exc.message},
         )
     logging.exception(
         f'Unhandled exception on {request.method} {request.url.path}: {exc}',
     )
     return JSONResponse(
-        status_code=HTTPStatus.INTERNAL_SERVER_ERROR.value,
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             'code': ErrorCode.INTERNAL_ERROR.value,
             'detail': 'Internal server error',

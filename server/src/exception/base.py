@@ -1,8 +1,11 @@
 from enum import Enum
-from http import HTTPStatus
+
+from fastapi import status
 
 
 class ErrorCode(Enum):
+    r"""Error codes for the application."""
+
     INTERNAL_ERROR = 'INTERNAL_ERROR'
     TASK_TIMEOUT = 'TASK_TIMEOUT'
 
@@ -10,7 +13,7 @@ class ErrorCode(Enum):
 class AppError(Exception):
     """Base exception for the application."""
 
-    status_code: HTTPStatus = HTTPStatus.INTERNAL_SERVER_ERROR
+    status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
     code: ErrorCode = ErrorCode.INTERNAL_ERROR
 
     def __init__(self, message: str):
