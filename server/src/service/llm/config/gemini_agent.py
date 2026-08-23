@@ -16,6 +16,7 @@ class GeminiAgentConfig(AgentRuntimeConfiguration):
 
     Attributes:
         model_spec: The model specification.
+        chain_type: The chain type.
     """
 
     model_spec: ModelSpec = ModelSpec(

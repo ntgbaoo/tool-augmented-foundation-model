@@ -13,6 +13,8 @@ class ModelProvider(str, Enum):
 
 
 class GeminiModel(str, Enum):
+    """Available Gemini model names."""
+
     GEMINI_3_1_FLASH_LITE = 'gemini-3.1-flash-lite'
     GEMINI_3_1_FLASH = 'gemini-3.1-flash'
     GEMINI_3_1_FLASH_PRO = 'gemini-3.1-flash-pro'
