@@ -2,16 +2,16 @@ import logging
 
 from server.src.celery_app import celery
 from server.src.dto.response.prompt_response import PromptResponse
+from server.src.global_config import GlobalConfig
 from server.src.model.prompt_model import PromptRequestStatus
-from server.src.service.llm.chain.base import ChainType
-from server.src.service.llm.model.model_hyperparameters import ModelProvider, ModelSpec
+from server.src.service.llm.config.register import get_agent_runtime_config
 from server.src.service.ServiceContainter import ServiceContainer
 
 
 @celery.task(name='server.src.tasks.prompt_task.process_prompt_request')
 def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
+    global_config = GlobalConfig()
     service_container = ServiceContainer.get()
-    service_container.llm_service
     repository = service_container.prompt_repository
     prompt_request_model = repository.get_prompt_request(prompt_request_id)
 
@@ -20,15 +20,14 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
         prompt_request_model.prompt_request_id,
     )
 
+    agent_runtime_config = get_agent_runtime_config(
+        global_config.orchestrator_agent_runtime_config
+    )
+
     response = service_container.llm_service.generate_response(
         prompt=prompt_request_model.prompt,
-        spec=ModelSpec(
-            provider=ModelProvider.GEMINI,
-            model_name='gemini-3.1-flash-lite',
-            temperature=0.2,
-            max_tokens=1000,
-        ),
-        chain_type=ChainType.SIMPLE_CHAIN,
+        spec=agent_runtime_config.model_spec,
+        chain_type=agent_runtime_config.chain_type,
     )
 
     prompt_response_model = repository.save_prompt_response(

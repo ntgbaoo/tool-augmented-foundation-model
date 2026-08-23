@@ -1,0 +1,27 @@
+from server.src.service.llm.chain.base import ChainType
+from server.src.service.llm.config.register import (
+    AgentRuntimeConfiguration,
+    register_agent_runtime_config,
+)
+from server.src.service.llm.model.model_hyperparameters import (
+    GeminiModel,
+    ModelProvider,
+    ModelSpec,
+)
+
+
+@register_agent_runtime_config('gemini_simple_chain')
+class GeminiAgentConfig(AgentRuntimeConfiguration):
+    """Gemini agent configuration.
+
+    Attributes:
+        model_spec: The model specification.
+    """
+
+    model_spec: ModelSpec = ModelSpec(
+        provider=ModelProvider.GEMINI,
+        model_name=GeminiModel.GEMINI_3_1_FLASH_LITE,
+        temperature=0.2,
+        max_tokens=1000,
+    )
+    chain_type: ChainType = ChainType.SIMPLE_CHAIN

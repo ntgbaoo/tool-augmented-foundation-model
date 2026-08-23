@@ -12,6 +12,13 @@ class ModelProvider(str, Enum):
     # OLLAMA = "ollama"
 
 
+class GeminiModel(str, Enum):
+    GEMINI_3_1_FLASH_LITE = 'gemini-3.1-flash-lite'
+    GEMINI_3_1_FLASH = 'gemini-3.1-flash'
+    GEMINI_3_1_FLASH_PRO = 'gemini-3.1-flash-pro'
+    GEMINI_3_1_FLASH_PRO_PLUS = 'gemini-3.1-flash-pro-plus'
+
+
 class ModelSpec(BaseModel):
     """Model specification for LLM models.
 
