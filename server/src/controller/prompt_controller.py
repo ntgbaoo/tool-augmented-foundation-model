@@ -16,6 +16,8 @@ PROMPT_TASK_TIMEOUT_SECONDS = 300
 
 
 class PromptController(ControllerBase[PromptRequest]):
+    """Controller for the prompt endpoint: /prompt."""
+
     def __init__(self, prompt_repository: PromptRepositoryBase):
         self._prompt_repository = prompt_repository
 
@@ -42,9 +44,17 @@ class PromptController(ControllerBase[PromptRequest]):
     def handle(self, request: PromptRequest) -> JSONResponse:
         logging.info('PromptController: Received prompt request: %s', request.prompt)
 
-        prompt_request_model = self._prompt_repository.initialize_prompt_request(
-            request,
+        prompt_request_model, attachments = (
+            self._prompt_repository.initialize_prompt_request(
+                request,
+            )
         )
+        logging.info(
+            'PromptController: Initialized prompt request: %s with %s attachments',
+            prompt_request_model,
+            len(attachments),
+        )
+
         async_result = process_prompt_request.delay(
             prompt_request_model.prompt_request_id,
         )

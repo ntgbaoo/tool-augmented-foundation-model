@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import pytest
 from server.src.service.postgres.postgres_client import PostgresClient
 
 
@@ -115,6 +116,86 @@ def test_executemany_runs_batch(mock_create_engine: MagicMock) -> None:
     )
 
     mock_conn.execute.assert_called_once()
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_executemany_and_fetch_all_returns_normalized_rows(
+    mock_create_engine: MagicMock,
+) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.first.side_effect = [FakeRow(), FakeRow()]
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+    rows = client.executemany_and_fetch_all(
+        'INSERT INTO prompt_request (prompt) VALUES (:prompt) RETURNING prompt_request_id',
+        [{'prompt': 'a'}, {'prompt': 'b'}],
+    )
+
+    assert len(rows) == 2
+    assert isinstance(rows[0]['prompt_request_id'], str)
+    assert mock_conn.execute.call_count == 2
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_executemany_and_fetch_all_raises_when_row_missing(
+    mock_create_engine: MagicMock,
+) -> None:
+    from server.src.exception.postgres_exception import PostgresException
+
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.first.return_value = None
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+
+    with pytest.raises(PostgresException, match='No row returned for query'):
+        client.executemany_and_fetch_all(
+            'INSERT INTO prompt_request (prompt) VALUES (:prompt) RETURNING prompt_request_id',
+            [{'prompt': 'a'}],
+        )
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_execute_and_fetch_one_on_returns_normalized_row(
+    mock_create_engine: MagicMock,
+) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.first.return_value = FakeRow()
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+    row = client.execute_and_fetch_one_on(mock_conn, 'SELECT 1')
+
+    assert row is not None
+    assert isinstance(row['prompt_request_id'], str)
+
+
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_executemany_and_fetch_all_on_returns_normalized_rows(
+    mock_create_engine: MagicMock,
+) -> None:
+    mock_engine, mock_conn = _mock_engine()
+    mock_result = MagicMock()
+    mock_result.first.side_effect = [FakeRow(), FakeRow()]
+    mock_conn.execute.return_value = mock_result
+    mock_create_engine.return_value = mock_engine
+
+    client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
+    rows = client.executemany_and_fetch_all_on(
+        mock_conn,
+        'INSERT INTO request_attachments (prompt_request_id) VALUES (:prompt_request_id) RETURNING prompt_request_id',
+        [{'prompt_request_id': 'a'}, {'prompt_request_id': 'b'}],
+    )
+
+    assert len(rows) == 2
+    assert mock_conn.execute.call_count == 2
 
 
 @patch('server.src.service.postgres.postgres_client.create_engine')

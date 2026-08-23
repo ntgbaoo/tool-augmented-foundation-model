@@ -26,7 +26,7 @@ def _prompt_request_model() -> PromptRequestModel:
 def test_handle_returns_task_result_on_success() -> None:
     repository = MagicMock()
     prompt_request_model = _prompt_request_model()
-    repository.initialize_prompt_request.return_value = prompt_request_model
+    repository.initialize_prompt_request.return_value = (prompt_request_model, [])
 
     task_result = {
         'prompt_request_id': prompt_request_model.prompt_request_id,
@@ -39,17 +39,18 @@ def test_handle_returns_task_result_on_success() -> None:
     with patch(
         'server.src.controller.prompt_controller.process_prompt_request.delay',
         return_value=async_result,
-    ):
+    ) as mock_delay:
         controller = PromptController(repository)
         response = controller.handle(PromptRequest(prompt='hello'))
 
     assert response.status_code == status.HTTP_200_OK
     assert json.loads(response.body) == task_result
+    mock_delay.assert_called_once_with(prompt_request_model.prompt_request_id)
 
 
 def test_handle_raises_prompt_task_timeout_on_celery_timeout() -> None:
     repository = MagicMock()
-    repository.initialize_prompt_request.return_value = _prompt_request_model()
+    repository.initialize_prompt_request.return_value = (_prompt_request_model(), [])
     async_result = MagicMock()
     async_result.get.side_effect = TimeoutError()
 

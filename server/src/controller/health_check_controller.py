@@ -9,6 +9,8 @@ from typing_extensions import Optional, Type
 
 
 class HealthyCheckController(ControllerBase):
+    """Controller for the health check endpoint: /health."""
+
     @property
     def path(self) -> str:
         return '/health'

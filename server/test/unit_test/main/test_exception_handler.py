@@ -5,6 +5,7 @@ from server.src.exception.llm_exception import (
     LLMProviderException,
     LLMUnsupportedProviderException,
 )
+from server.src.exception.postgres_exception import PostgresException
 from server.src.exception.task_exception import PromptTaskTimeoutException
 from server.src.main import global_exception_handler
 
@@ -16,6 +17,14 @@ def test_app_error_subclass_has_fixed_status_and_code() -> None:
     assert exc.code == ErrorCode.INTERNAL_ERROR
     assert exc.message == 'Gemini failed'
     assert str(exc) == 'Gemini failed'
+
+
+def test_postgres_exception_message() -> None:
+    exc = PostgresException('database failed')
+
+    assert exc.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert exc.code == ErrorCode.INTERNAL_ERROR
+    assert exc.message == 'database failed'
 
 
 def test_prompt_task_timeout_exception_message() -> None:

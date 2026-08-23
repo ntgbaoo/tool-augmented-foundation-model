@@ -23,6 +23,7 @@ def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
     files = [
         f'{schema_prefix}prompt_request.sql',
         f'{schema_prefix}prompt_response.sql',
+        f'{schema_prefix}request_attachments.sql',
     ]
 
     for file in files:
