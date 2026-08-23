@@ -1,8 +1,10 @@
 import logging
 import uuid
+from contextlib import contextmanager
 from typing import Any, Optional, Sequence
 
-from sqlalchemy import Engine, create_engine, text
+from server.src.exception.postgres_exception import PostgresException
+from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import Row
 
 DEFAULT_POOL_SIZE = 5
@@ -53,6 +55,42 @@ class PostgresClient:
         with self._engine.begin() as conn:
             conn.execute(text(query), params_list)
 
+    def executemany_and_fetch_all(
+        self,
+        query: str,
+        params_list: Sequence[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        logging.info(
+            'PostgresClient: executing query: %s and params_list: %s',
+            query,
+            params_list,
+        )
+        rows = []
+        with self._engine.begin() as conn:
+            for params in params_list:
+                result = conn.execute(text(query), params)
+                row = result.first()
+                if row is not None:
+                    rows.append(self._normalize_row(row))
+                else:
+                    logging.error(
+                        'PostgresClient: No row returned for query: %s and params: %s',
+                        query,
+                        params,
+                    )
+                    raise PostgresException(message='No row returned for query')
+
+        if len(rows) != len(params_list):
+            logging.error(
+                'PostgresClient: Number of rows returned does not match number of params: %s',
+                len(rows),
+                len(params_list),
+            )
+            raise PostgresException(
+                message='Number of rows returned does not match number of params'
+            )
+        return rows
+
     def execute_and_fetch_one(
         self,
         query: str,
@@ -87,3 +125,43 @@ class PostgresClient:
     def dispose(self) -> None:
         self._engine.dispose()
         logging.info('PostgresClient: engine disposed')
+
+    @contextmanager
+    def transaction(self):
+        with self._engine.begin() as conn:
+            yield conn
+
+    def execute_and_fetch_one_on(
+        self,
+        conn: Connection,
+        query: str,
+        params: Optional[dict[str, Any]] = None,
+    ) -> Optional[dict[str, Any]]:
+        result = conn.execute(text(query), params or {})
+        row = result.first()
+        if row is None:
+            return None
+        return self._normalize_row(row)
+
+    def executemany_and_fetch_all_on(
+        self,
+        conn: Connection,
+        query: str,
+        params_list: Sequence[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        rows = []
+        for params in params_list:
+            result = conn.execute(text(query), params)
+            row = result.first()
+            if row is None:
+                raise PostgresException(message='No row returned for query')
+            rows.append(self._normalize_row(row))
+
+        if len(rows) != len(params_list):
+            logging.error(
+                'PostgresClient: Number of rows returned does not match number of params: %s',
+                len(rows),
+                len(params_list),
+            )
+            raise PostgresException(message='Internal server error')
+        return rows

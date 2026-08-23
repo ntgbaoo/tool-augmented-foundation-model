@@ -1,3 +1,5 @@
+import base64
+import binascii
 from abc import ABC
 from enum import Enum
 from typing import Annotated, ClassVar, Literal, Union
@@ -12,16 +14,64 @@ class AttachmentKind(str, Enum):
 
 
 class Attachment(BaseModel, ABC):
-    filename: str = Field(..., min_length=1, max_length=255)
-    content_type: str = Field(..., min_length=1)
-    data: bytes = Field(..., min_length=1)
-    kind: AttachmentKind
+    content_type: str = Field(
+        ...,
+        description='The content type of the attachment',
+        min_length=1,
+        max_length=255,
+        examples=[
+            'image/png',
+            'image/jpeg',
+            'image/jpg',
+            'image/webp',
+        ],
+    )
+    data: bytes = Field(
+        ...,
+        description='The data of the attachment - base64 encoded',
+        min_length=1,
+    )
+    kind: AttachmentKind = Field(
+        ...,
+        description='The kind of the attachment',
+        examples=[
+            AttachmentKind.IMAGE,
+            AttachmentKind.AUDIO,
+            AttachmentKind.CSV,
+        ],
+    )
 
     model_config = ConfigDict(extra='forbid')
 
     @property
     def size_bytes(self) -> int:
         return len(self.data)
+
+    @field_validator('data', mode='before')
+    @classmethod
+    def validate_data(cls, data: bytes) -> bytes:
+        if len(data) == 0:
+            raise ValueError('Data cannot be empty')
+        return data
+
+    @field_validator('content_type', mode='before')
+    @classmethod
+    def validate_content_type(cls, content_type: str) -> str:
+        if len(content_type) == 0:
+            raise ValueError('Content type cannot be empty')
+        return content_type
+
+    @field_validator('data', mode='before')
+    @classmethod
+    def decode_base64_data(cls, value: object) -> bytes:
+        if isinstance(value, str):
+            try:
+                return base64.b64decode(value, validate=True)
+            except binascii.Error as exc:
+                raise ValueError('Attachment data must be valid base64') from exc
+        if isinstance(value, bytes):
+            return value
+        raise TypeError('Attachment data must be a base64 string or bytes')
 
 
 class ImageAttachment(Attachment):
