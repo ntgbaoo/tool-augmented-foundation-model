@@ -62,6 +62,11 @@ class GlobalConfig:
         self.db_password = os.getenv('DB_PASSWORD', '')
         self.db_name = os.getenv('DB_NAME', '')
 
+        # Agent runtime configurations
+        self.orchestrator_agent_runtime_config = os.getenv(
+            'ORCHESTRATOR_AGENT_RUNTIME_CONFIG', 'gemini_simple_chain'
+        )
+
         # Logging (default DEBUG shows all levels; set LOG_LEVEL=INFO to reduce noise)
         log_level = os.getenv('LOG_LEVEL', DEFAULT_LOG_LEVEL).upper()
         if log_level not in VALID_LOG_LEVELS:

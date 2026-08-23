@@ -27,6 +27,9 @@ APP_IMAGE=
 # LLM (Gemini)
 GOOGLE_API_KEY=
 
+# Agent runtime configuration (registered profile name; default: gemini_simple_chain)
+ORCHESTRATOR_AGENT_RUNTIME_CONFIG=
+
 # LangSmith tracing (optional)
 LANGSMITH_TRACING=
 LANGSMITH_ENDPOINT=

@@ -21,3 +21,10 @@ class LLMUnsupportedChainException(AppError):
 
     status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
     code = ErrorCode.INTERNAL_ERROR
+
+
+class LLMUnknownAgentRuntimeConfigException(AppError):
+    """Raised when the requested agent runtime configuration is not registered."""
+
+    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    code = ErrorCode.INTERNAL_ERROR
