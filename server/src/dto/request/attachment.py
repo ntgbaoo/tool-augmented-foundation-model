@@ -14,6 +14,14 @@ class AttachmentKind(str, Enum):
 
 
 class Attachment(BaseModel, ABC):
+    r"""Attachment model.
+
+    Attributes:
+        content_type: The content type of the attachment.
+        data: The data of the attachment - base64 encoded.
+        kind: The kind of the attachment.
+    """
+
     content_type: str = Field(
         ...,
         description='The content type of the attachment',
@@ -75,6 +83,15 @@ class Attachment(BaseModel, ABC):
 
 
 class ImageAttachment(Attachment):
+    r"""Image attachment model.
+
+    Allowed content types:
+        - image/png
+        - image/jpeg
+        - image/jpg
+        - image/webp
+    """
+
     ALLOWED_CONTENT_TYPES: ClassVar[frozenset[str]] = frozenset(
         {
             'image/png',
@@ -100,6 +117,18 @@ class ImageAttachment(Attachment):
 
 
 class AudioAttachment(Attachment):
+    r"""Audio attachment model.
+
+    Allowed content types:
+        - audio/mpeg
+        - audio/mp3
+        - audio/wav
+        - audio/x-wav
+        - audio/mp4
+        - audio/x-m4a
+        - audio/webm
+    """
+
     ALLOWED_CONTENT_TYPES: ClassVar[frozenset[str]] = frozenset(
         {
             'audio/mpeg',
@@ -128,6 +157,14 @@ class AudioAttachment(Attachment):
 
 
 class CsvAttachment(Attachment):
+    r"""CSV attachment model.
+
+    Allowed content types:
+        - text/csv
+        - application/csv
+        - text/plain
+    """
+
     ALLOWED_CONTENT_TYPES: ClassVar[frozenset[str]] = frozenset(
         {
             'text/csv',

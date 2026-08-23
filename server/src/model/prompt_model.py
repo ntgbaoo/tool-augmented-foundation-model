@@ -13,6 +13,18 @@ class PromptRequestStatus(str, Enum):
 
 
 class PromptRequestModel(BaseModel):
+    r"""Prompt request model.
+
+    Attributes:
+        prompt_request_id: The id of the prompt request.
+        prompt: The prompt.
+        status: The status of the prompt request.
+        error_message: The error message if the prompt request failed.
+        created_at: The timestamp of the prompt request creation.
+        updated_at: The timestamp of the prompt request update.
+
+    """
+
     prompt_request_id: str
     prompt: str
     status: PromptRequestStatus
