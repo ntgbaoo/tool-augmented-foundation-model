@@ -5,6 +5,7 @@ description = "Transforming pretrained LLMs into multimodal foundation models th
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "accelerate>=1.14.0",
     "celery[redis]>=5.4.0",
     "fastapi[standard]>=0.141.1",
     "flower>=2.0.0",
@@ -21,6 +22,10 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "ruff>=0.16.1",
     "sqlalchemy>=2.0.52",
+    "torch>=2.13.0",
+    "torchvision>=0.28.0",
+    "transformers>=5.16.1",
+    "ultralytics>=8.4.130",
     "uvicorn>=0.52.1",
 ]
 
