@@ -1,7 +1,6 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from server.src.service.llm.tool.definitions.sam import DEFAULT_FASTSAM_MODEL_ID
 from server.src.service.ServiceContainter import ServiceContainer
 
 
@@ -29,6 +28,4 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
     assert container.tool_registry.pretrain_models_path == tmp_path / 'pretrain_models'
     tools = container.tool_registry.get_tools()
     assert len(tools) == 1
-    assert (
-        tools[0].model_path == (tmp_path / 'pretrain_models') / DEFAULT_FASTSAM_MODEL_ID
-    )
+    assert tools[0].pretrain_models_path == tmp_path / 'pretrain_models'

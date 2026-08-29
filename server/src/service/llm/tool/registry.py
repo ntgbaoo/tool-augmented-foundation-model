@@ -4,7 +4,6 @@ from typing import List
 from pydantic import BaseModel, Field
 from server.src.service.llm.tool.definitions.base import BaseToolDefinition
 from server.src.service.llm.tool.definitions.sam import (
-    DEFAULT_FASTSAM_MODEL_ID,
     ImageSegmentationTool,
 )
 
@@ -17,8 +16,4 @@ class ToolRegistry(BaseModel):
     )
 
     def get_tools(self) -> List[BaseToolDefinition]:
-        return [
-            ImageSegmentationTool(
-                model_path=self.pretrain_models_path / DEFAULT_FASTSAM_MODEL_ID
-            )
-        ]
+        return [ImageSegmentationTool(pretrain_models_path=self.pretrain_models_path)]

@@ -3,31 +3,35 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from server.src.service.llm.tool.definitions.sam import (
+    DEFAULT_FASTSAM_MODEL_ID,
     ImageSegmentationTool,
     ImageSegmentationToolOutput,
 )
 
 
 @pytest.fixture
-def model_path(tmp_path: Path) -> Path:
-    weights = tmp_path / 'FastSAM-s.pt'
-    weights.write_bytes(b'fake-weights')
-    return weights
+def pretrain_models_path(tmp_path: Path) -> Path:
+    models_dir = tmp_path / 'pretrain_models'
+    models_dir.mkdir()
+    (models_dir / DEFAULT_FASTSAM_MODEL_ID).write_bytes(b'fake-weights')
+    return models_dir
 
 
 @pytest.fixture
-def sam_tool(model_path: Path) -> ImageSegmentationTool:
+def sam_tool(pretrain_models_path: Path) -> ImageSegmentationTool:
+    weights_path = pretrain_models_path / DEFAULT_FASTSAM_MODEL_ID
     with patch(
         'server.src.service.llm.tool.definitions.sam.FastSAM',
         return_value=MagicMock(),
     ) as mock_fastsam:
-        tool = ImageSegmentationTool(model_path=model_path)
-    mock_fastsam.assert_called_once_with(str(model_path))
+        tool = ImageSegmentationTool(pretrain_models_path=pretrain_models_path)
+    mock_fastsam.assert_called_once_with(str(weights_path))
     return tool
 
 
 def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
-    model_path = tmp_path / 'FastSAM-s.pt'
+    pretrain_models_path = tmp_path / 'pretrain_models'
+    weights_path = pretrain_models_path / DEFAULT_FASTSAM_MODEL_ID
 
     with (
         patch(
@@ -38,9 +42,9 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
             return_value=MagicMock(),
         ),
     ):
-        ImageSegmentationTool(model_path=model_path)
+        ImageSegmentationTool(pretrain_models_path=pretrain_models_path)
 
-    mock_download.assert_called_once_with(model_path.resolve())
+    mock_download.assert_called_once_with(weights_path.resolve())
 
 
 def test_to_content_summarizes_components(sam_tool: ImageSegmentationTool) -> None:

@@ -38,16 +38,19 @@ class ImageSegmentationTool(BaseToolDefinition):
     """
     args_schema: Type[BaseModel] = ImageSegmentationToolInput
 
-    model_path: Path = Field(
-        description='The path to the FastSAM model.',
+    pretrain_models_path: Path = Field(
+        description='The path to the pretrain models directory.',
     )
     _model: Any = PrivateAttr(default=None)
+    _weights_path: Path = PrivateAttr()
 
     def model_post_init(self, __context: Any) -> None:
-        self.model_path.parent.mkdir(parents=True, exist_ok=True)
-        if not self.model_path.exists():
-            attempt_download_asset(self.model_path.resolve())
-        self._model = FastSAM(str(self.model_path))
+        self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
+        weights_path = self.pretrain_models_path / DEFAULT_FASTSAM_MODEL_ID
+        self._weights_path = weights_path
+        if not weights_path.exists():
+            attempt_download_asset(weights_path.resolve())
+        self._model = FastSAM(str(weights_path))
 
     def execute(self, **kwargs: Any) -> ImageSegmentationToolOutput:
         ImageSegmentationToolInput.model_validate(kwargs)

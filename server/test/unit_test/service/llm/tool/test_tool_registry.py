@@ -1,10 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from server.src.service.llm.tool.definitions.sam import (
-    DEFAULT_FASTSAM_MODEL_ID,
-    ImageSegmentationTool,
-)
+from server.src.service.llm.tool.definitions.sam import ImageSegmentationTool
 from server.src.service.llm.tool.registry import ToolRegistry
 
 
@@ -23,4 +20,4 @@ def test_get_tools_returns_image_segmentation_tool() -> None:
     assert len(tools) == 1
     assert isinstance(tools[0], ImageSegmentationTool)
     assert tools[0].name == 'image_segmentation'
-    assert tools[0].model_path == models_path / DEFAULT_FASTSAM_MODEL_ID
+    assert tools[0].pretrain_models_path == models_path
