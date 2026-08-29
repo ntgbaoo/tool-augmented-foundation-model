@@ -1,11 +1,25 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from botocore.exceptions import (
+    ClientError,
+    ConnectionClosedError,
+    ConnectTimeoutError,
+    DataNotFoundError,
+    EndpointConnectionError,
+    NoCredentialsError,
+    ParamValidationError,
+    PartialCredentialsError,
+    ReadTimeoutError,
+)
 from server.src.dto.request.attachment import ImageAttachment
+from server.src.exception.aws_exception import S3Exception
+from server.src.exception.base import AppError
 from server.src.service.media_artifacts.s3 import S3Client
 
 BUCKET_NAME = 'test-bucket'
 REGION_NAME = 'us-east-1'
+INTERNAL_ERROR_MESSAGE = 'Internal error. Please try again later.'
 
 
 @pytest.fixture
@@ -22,6 +36,17 @@ def s3_mocks() -> tuple[S3Client, MagicMock, MagicMock]:
         yield client, mock_s3_client, mock_boto3
 
 
+def _client_error(code: str, message: str) -> ClientError:
+    return ClientError(
+        {'Error': {'Code': code, 'Message': message}, 'ResponseMetadata': {}},
+        'S3Operation',
+    )
+
+
+def _image_attachment() -> ImageAttachment:
+    return ImageAttachment(content_type='image/png', data=b'png-bytes')
+
+
 def test_init_creates_boto3_s3_client(
     s3_mocks: tuple[S3Client, MagicMock, MagicMock],
 ) -> None:
@@ -35,7 +60,7 @@ def test_upload_media_artifact_calls_put_object(
     s3_mocks: tuple[S3Client, MagicMock, MagicMock],
 ) -> None:
     client, mock_s3_client, _ = s3_mocks
-    attachment = ImageAttachment(content_type='image/png', data=b'png-bytes')
+    attachment = _image_attachment()
 
     client.upload_media_artifact(attachment, 'smoke-tests/demo.png')
 
@@ -74,3 +99,137 @@ def test_presigned_get_url_default_expiry(
         Params={'Bucket': BUCKET_NAME, 'Key': 'artifacts/object.png'},
         ExpiresIn=3600,
     )
+
+
+@pytest.mark.parametrize(
+    'side_effect',
+    [
+        NoCredentialsError(),
+        PartialCredentialsError(provider='env', cred_var='AWS_SECRET_ACCESS_KEY'),
+    ],
+)
+def test_upload_raises_s3_exception_for_credential_errors(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+    side_effect: Exception,
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    mock_s3_client.put_object.side_effect = side_effect
+
+    with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+
+    assert exc_info.value.__cause__ is side_effect
+
+
+def test_upload_raises_s3_exception_for_param_validation_error(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    error = ParamValidationError(report='invalid bucket')
+    mock_s3_client.put_object.side_effect = error
+
+    with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+
+    assert exc_info.value.__cause__ is error
+
+
+@pytest.mark.parametrize(
+    'side_effect',
+    [
+        EndpointConnectionError(endpoint_url='https://s3.amazonaws.com'),
+        ConnectTimeoutError(endpoint_url='https://s3.amazonaws.com'),
+        ReadTimeoutError(endpoint_url='https://s3.amazonaws.com'),
+        ConnectionClosedError(endpoint_url='https://s3.amazonaws.com'),
+    ],
+)
+def test_upload_raises_s3_exception_for_connection_errors(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+    side_effect: Exception,
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    mock_s3_client.put_object.side_effect = side_effect
+
+    with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+
+    assert exc_info.value.__cause__ is side_effect
+
+
+def test_upload_raises_s3_exception_for_client_error(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    error = _client_error('AccessDenied', 'Access Denied')
+    mock_s3_client.put_object.side_effect = error
+
+    with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+
+    assert exc_info.value.__cause__ is error
+
+
+def test_upload_raises_s3_exception_for_botocore_error(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    error = DataNotFoundError(data_path='missing-config')
+    mock_s3_client.put_object.side_effect = error
+
+    with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+
+    assert exc_info.value.__cause__ is error
+
+
+def test_upload_raises_s3_exception_for_unexpected_error(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    error = RuntimeError('network down')
+    mock_s3_client.put_object.side_effect = error
+
+    with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+
+    assert exc_info.value.__cause__ is error
+
+
+def test_upload_reraises_app_error(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+
+    class CustomAppError(AppError):
+        pass
+
+    error = CustomAppError('already handled')
+    mock_s3_client.put_object.side_effect = error
+
+    with pytest.raises(CustomAppError, match='already handled'):
+        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+
+
+def test_presigned_get_url_raises_s3_exception_for_client_error(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    error = _client_error('InvalidAccessKeyId', 'invalid key')
+    mock_s3_client.generate_presigned_url.side_effect = error
+
+    with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+        client.presigned_get_url('smoke-tests/demo.png')
+
+    assert exc_info.value.__cause__ is error
+
+
+def test_init_raises_s3_exception_when_boto3_client_fails() -> None:
+    error = NoCredentialsError()
+    with patch(
+        'server.src.service.media_artifacts.s3.boto3.client',
+        side_effect=error,
+    ):
+        with pytest.raises(S3Exception, match=INTERNAL_ERROR_MESSAGE) as exc_info:
+            S3Client(bucket_name=BUCKET_NAME, region_name=REGION_NAME)
+
+    assert exc_info.value.__cause__ is error
