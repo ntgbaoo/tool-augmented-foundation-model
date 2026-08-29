@@ -1,12 +1,17 @@
 import logging
+from typing import Sequence
 
+from langchain.agents import create_agent
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import HumanMessage
+from langchain_core.tools import BaseTool
 from server.src.exception.base import AppError
 from server.src.exception.llm_exception import LLMProviderException
 from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.credentials import LLMCredentials
 from server.src.service.llm.model.factory import create_chat_model
 from server.src.service.llm.model.model_hyperparameters import ModelSpec
+from server.src.service.llm.prompt_templates.system_prompt import SYSTEM_PROMPT
 
 
 class LLMService:
@@ -47,4 +52,44 @@ class LLMService:
             raise
         except Exception as exc:
             logging.error(f'LLMService: Exception occurred for prompt: {prompt}: {exc}')
+            raise LLMProviderException(str(exc)) from exc
+
+    def generate_agent_response(
+        self,
+        prompt: str,
+        spec: ModelSpec,
+        tools: Sequence[BaseTool],
+    ) -> str:
+        r"""Generate a response using a tool-augmented agent.
+
+        Args:
+            prompt: The prompt to generate a response from.
+            spec: The model specification.
+            tools: Tools available to the agent for reasoning.
+        """
+        logging.info(
+            'LLMService: Generating agent response for prompt: %s with %d tools',
+            prompt,
+            len(tools),
+        )
+        model = self._get_model(spec)
+        agent = create_agent(
+            model,
+            tools=list(tools),
+            system_prompt=SYSTEM_PROMPT,
+        )
+        try:
+            logging.info('LLMService: Invoking agent for prompt: %s', prompt)
+            result = agent.invoke({'messages': [HumanMessage(content=prompt)]})
+            return result['messages'][-1].text
+
+        except AppError as e:
+            logging.error(
+                'LLMService: App error occurred for prompt: %s: %s', prompt, e
+            )
+            raise
+        except Exception as exc:
+            logging.error(
+                'LLMService: Exception occurred for agent prompt: %s: %s', prompt, exc
+            )
             raise LLMProviderException(str(exc)) from exc

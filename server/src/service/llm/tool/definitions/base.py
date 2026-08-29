@@ -47,6 +47,17 @@ class BaseToolDefinition(BaseTool, ABC):
         """
         ...
 
+    async def aexecute(self, **kwargs: Any) -> BaseModel:
+        r"""Execute the tool asynchronously.
+
+        Args:
+            **kwargs: The arguments to pass to the tool.
+
+        Returns:
+            The result of the tool execution.
+        """
+        return self.execute(**kwargs)
+
     @abstractmethod
     def to_content(self, result: BaseModel) -> str:
         r"""Build a short summary for the LLM.
@@ -58,14 +69,3 @@ class BaseToolDefinition(BaseTool, ABC):
             A concise string passed to the LLM as tool message content.
         """
         ...
-
-    async def aexecute(self, **kwargs: Any) -> BaseModel:
-        r"""Execute the tool asynchronously.
-
-        Args:
-            **kwargs: The arguments to pass to the tool.
-
-        Returns:
-            The result of the tool execution.
-        """
-        return self.execute(**kwargs)

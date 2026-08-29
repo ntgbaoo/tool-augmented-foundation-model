@@ -24,10 +24,12 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
         global_config.orchestrator_agent_runtime_config
     )
 
-    response = service_container.llm_service.generate_response(
+    tools = service_container.tool_registry.get_tools()
+
+    response = service_container.llm_service.generate_agent_response(
         prompt=prompt_request_model.prompt,
         spec=agent_runtime_config.model_spec,
-        chain_type=agent_runtime_config.chain_type,
+        tools=tools,
     )
 
     prompt_response_model = repository.save_prompt_response(
