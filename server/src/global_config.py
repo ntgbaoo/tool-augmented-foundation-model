@@ -1,5 +1,6 @@
 import logging
 import os
+from pathlib import Path
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
@@ -65,6 +66,11 @@ class GlobalConfig:
         # Agent runtime configurations
         self.orchestrator_agent_runtime_config = os.getenv(
             'ORCHESTRATOR_AGENT_RUNTIME_CONFIG', 'gemini_simple_chain'
+        )
+
+        # Pretrain models path
+        self.pretrain_models_path = Path(
+            os.getenv('PRETRAIN_MODELS_PATH', 'server/pretrain_models')
         )
 
         # Logging (default DEBUG shows all levels; set LOG_LEVEL=INFO to reduce noise)

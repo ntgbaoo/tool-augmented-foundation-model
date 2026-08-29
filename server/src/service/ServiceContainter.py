@@ -5,6 +5,7 @@ from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.chain.simple_chain import SimpleChainBuilder
 from server.src.service.llm.credentials import LLMCredentials
 from server.src.service.llm.llm_service import LLMService
+from server.src.service.llm.tool.registry import ToolRegistry
 from server.src.service.postgres.attachment_repository import (
     AttachmentRepositoryPostgres,
 )
@@ -25,6 +26,11 @@ class ServiceContainer:
         self.postgres_client = PostgresClient(global_config.postgres_database_url)
         self.prompt_repository = PromptRepositoryPostgres(self.postgres_client)
         self.attachment_repository = AttachmentRepositoryPostgres(self.postgres_client)
+
+        # Tool Registry
+        self.tool_registry = ToolRegistry(
+            pretrain_models_path=global_config.pretrain_models_path
+        )
 
         # LLM Services
         llm_credentials = LLMCredentials.from_global_config(global_config)

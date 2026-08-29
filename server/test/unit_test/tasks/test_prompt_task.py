@@ -56,7 +56,8 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
 
     service_container = MagicMock()
     service_container.prompt_repository = repository
-    service_container.llm_service.generate_response.return_value = (
+    service_container.tool_registry.get_tools.return_value = []
+    service_container.llm_service.generate_agent_response.return_value = (
         prompt_response_model.response
     )
 
@@ -94,8 +95,9 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
         PromptRequestStatus.COMPLETED,
     )
     mock_get_agent_runtime_config.assert_called_once_with('gemini_simple_chain')
-    service_container.llm_service.generate_response.assert_called_once()
-    call_kwargs = service_container.llm_service.generate_response.call_args.kwargs
+    service_container.tool_registry.get_tools.assert_called_once()
+    service_container.llm_service.generate_agent_response.assert_called_once()
+    call_kwargs = service_container.llm_service.generate_agent_response.call_args.kwargs
     assert call_kwargs['prompt'] == prompt_request_model.prompt
     assert call_kwargs['spec'] == agent_runtime_config.model_spec
-    assert call_kwargs['chain_type'] == ChainType.SIMPLE_CHAIN
+    assert call_kwargs['tools'] == []

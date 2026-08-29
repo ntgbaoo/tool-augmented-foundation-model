@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import patch
 
 import server.src.global_config as global_config_module
@@ -40,3 +41,23 @@ def test_global_config_orchestrator_agent_runtime_config_from_env(
         config = GlobalConfig()
 
     assert config.orchestrator_agent_runtime_config == 'custom-profile'
+
+
+def test_global_config_pretrain_models_path_default(monkeypatch) -> None:
+    _reset_global_config()
+    monkeypatch.delenv('PRETRAIN_MODELS_PATH', raising=False)
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    assert config.pretrain_models_path == Path('server/pretrain_models')
+
+
+def test_global_config_pretrain_models_path_from_env(monkeypatch) -> None:
+    _reset_global_config()
+    monkeypatch.setenv('PRETRAIN_MODELS_PATH', '/data/models')
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    assert config.pretrain_models_path == Path('/data/models')
