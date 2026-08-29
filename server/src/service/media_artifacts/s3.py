@@ -81,6 +81,15 @@ class S3Client:
         )
 
     def _try_catch(self, operation: str, action: Callable[[], T]) -> T:
+        r"""Try to execute the action and catch any exceptions.
+
+        Args:
+            operation: The operation being performed.
+            action: The action to perform.
+
+        Returns:
+            The result of the action.
+        """
         try:
             return action()
         except AppError:
