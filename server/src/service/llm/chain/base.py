@@ -1,4 +1,3 @@
-import logging
 from abc import ABC, abstractmethod
 from enum import Enum
 
@@ -43,9 +42,8 @@ class ChainFactory:
             LLMUnsupportedChainException: If the chain type is not supported.
         """
         if chain_type not in self._builders:
-            logging.error(f'ChainFactory: Unsupported chain: {chain_type}')
             raise LLMUnsupportedChainException(
-                f'Internal server error. Please try again later.'
+                f'ChainFactory: Unsupported chain: {chain_type}',
             )
 
         return self._builders[chain_type].build(model)

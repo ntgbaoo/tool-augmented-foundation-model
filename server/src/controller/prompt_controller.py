@@ -65,11 +65,9 @@ class PromptController(ControllerBase[PromptRequest]):
             )
             task_result = async_result.get(timeout=PROMPT_TASK_TIMEOUT_SECONDS)
         except TimeoutError as e:
-            logging.error(
-                f'PromptController: task timed out for {prompt_request_model.prompt_request_id}',
-            )
             raise PromptTaskTimeoutException(
-                f'Internal server error. Please try again later.',
+                f'PromptController: task timed out for '
+                f'{prompt_request_model.prompt_request_id}',
             ) from e
         except Exception as e:
             logging.error(

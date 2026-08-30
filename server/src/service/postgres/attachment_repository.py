@@ -1,5 +1,3 @@
-import logging
-
 from server.src.dto.request.attachment import Attachment
 from server.src.exception.postgres_exception import PostgresException
 from server.src.model.attachment_model import AttachmentModel
@@ -39,11 +37,10 @@ class AttachmentRepositoryPostgres(AttachmentRepositoryBase):
         ]
         rows = self._postgres_client.executemany_and_fetch_all(sql, params_list)
         if rows is None:
-            logging.error(
-                'AttachmentRepositoryPostgres: Failed to save attachments for request %s',
-                prompt_request_id,
+            raise PostgresException(
+                f'AttachmentRepositoryPostgres: Failed to save attachments '
+                f'for request {prompt_request_id}',
             )
-            raise PostgresException(message='Failed to save attachments')
         return [AttachmentModel.model_validate(row) for row in rows]
 
     def get_attachments(self, prompt_request_id: str) -> list[AttachmentModel]:
@@ -65,9 +62,8 @@ class AttachmentRepositoryPostgres(AttachmentRepositoryBase):
         }
         rows = self._postgres_client.execute_and_fetch_all(sql, params)
         if rows is None:
-            logging.error(
-                'AttachmentRepositoryPostgres: Failed to get attachments for request %s',
-                prompt_request_id,
+            raise PostgresException(
+                f'AttachmentRepositoryPostgres: Failed to get attachments '
+                f'for request {prompt_request_id}',
             )
-            raise PostgresException(message='Failed to get attachments')
         return [AttachmentModel.model_validate(row) for row in rows]

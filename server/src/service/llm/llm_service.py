@@ -47,12 +47,12 @@ class LLMService:
         try:
             logging.info(f'LLMService: Invoking chain for prompt: {prompt}')
             return chain.invoke({'input': prompt})
-        except AppError as e:
-            logging.error(f'LLMService: App error occurred for prompt: {prompt}: {e}')
+        except AppError:
             raise
         except Exception as exc:
-            logging.error(f'LLMService: Exception occurred for prompt: {prompt}: {exc}')
-            raise LLMProviderException(str(exc)) from exc
+            raise LLMProviderException(
+                f'LLMService: Exception occurred for prompt: {prompt}: {exc}',
+            ) from exc
 
     def generate_agent_response(
         self,
@@ -83,13 +83,9 @@ class LLMService:
             result = agent.invoke({'messages': [HumanMessage(content=prompt)]})
             return result['messages'][-1].text
 
-        except AppError as e:
-            logging.error(
-                'LLMService: App error occurred for prompt: %s: %s', prompt, e
-            )
+        except AppError:
             raise
         except Exception as exc:
-            logging.error(
-                'LLMService: Exception occurred for agent prompt: %s: %s', prompt, exc
-            )
-            raise LLMProviderException(str(exc)) from exc
+            raise LLMProviderException(
+                f'LLMService: Exception occurred for agent prompt: {prompt}: {exc}',
+            ) from exc

@@ -1,5 +1,3 @@
-import logging
-
 from langchain_core.language_models.chat_models import BaseChatModel
 from server.src.exception.llm_exception import LLMUnsupportedProviderException
 from server.src.service.llm.credentials import LLMCredentials
@@ -28,8 +26,7 @@ def create_chat_model(
     try:
         provider = _PROVIDERS[spec.provider]
     except KeyError as e:
-        logging.error(f'create_chat_model: Unsupported LLM provider: {spec.provider}')
         raise LLMUnsupportedProviderException(
-            f'Internal server error. Please try again later.'
+            f'create_chat_model: Unsupported LLM provider: {spec.provider}',
         ) from e
     return provider.build_model(spec, credentials)

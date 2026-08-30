@@ -34,9 +34,15 @@ def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
 
 def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     if isinstance(exc, AppError):
+        logging.exception(
+            f'Exception on {request.method} {request.url.path}: {exc.internal_error_message}',
+        )
         return JSONResponse(
             status_code=exc.status_code,
-            content={'code': exc.code.value, 'detail': exc.message},
+            content={
+                'code': exc.error_code.value,
+                'detail': exc.user_error_message,
+            },
         )
     logging.exception(
         f'Unhandled exception on {request.method} {request.url.path}: {exc}',

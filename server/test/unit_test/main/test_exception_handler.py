@@ -1,12 +1,18 @@
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
-from server.src.exception.base import ErrorCode
+from server.src.exception.base import (
+    INTERNAL_USER_ERROR_MESSAGE,
+    ErrorCode,
+)
 from server.src.exception.llm_exception import (
     LLMProviderException,
     LLMUnsupportedProviderException,
 )
 from server.src.exception.postgres_exception import PostgresException
-from server.src.exception.task_exception import PromptTaskTimeoutException
+from server.src.exception.task_exception import (
+    TASK_TIMEOUT_USER_ERROR_MESSAGE,
+    PromptTaskTimeoutException,
+)
 from server.src.main import global_exception_handler
 
 
@@ -14,8 +20,9 @@ def test_app_error_subclass_has_fixed_status_and_code() -> None:
     exc = LLMProviderException('Gemini failed')
 
     assert exc.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert exc.code == ErrorCode.INTERNAL_ERROR
-    assert exc.message == 'Gemini failed'
+    assert exc.error_code == ErrorCode.INTERNAL_ERROR
+    assert exc.internal_error_message == 'Gemini failed'
+    assert exc.user_error_message == INTERNAL_USER_ERROR_MESSAGE
     assert str(exc) == 'Gemini failed'
 
 
@@ -23,16 +30,49 @@ def test_postgres_exception_message() -> None:
     exc = PostgresException('database failed')
 
     assert exc.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-    assert exc.code == ErrorCode.INTERNAL_ERROR
-    assert exc.message == 'database failed'
+    assert exc.error_code == ErrorCode.INTERNAL_ERROR
+    assert exc.internal_error_message == 'database failed'
+    assert exc.user_error_message == INTERNAL_USER_ERROR_MESSAGE
 
 
 def test_prompt_task_timeout_exception_message() -> None:
-    exc = PromptTaskTimeoutException('request-id')
+    exc = PromptTaskTimeoutException('request-id timed out')
 
     assert exc.status_code == status.HTTP_504_GATEWAY_TIMEOUT
-    assert exc.code == ErrorCode.TASK_TIMEOUT
-    assert exc.message == 'request-id'
+    assert exc.error_code == ErrorCode.TASK_TIMEOUT
+    assert exc.internal_error_message == 'request-id timed out'
+    assert exc.user_error_message == TASK_TIMEOUT_USER_ERROR_MESSAGE
+
+
+def test_app_error_uses_custom_user_error_message_when_provided() -> None:
+    exc = LLMProviderException(
+        'Gemini failed',
+        user_error_message='Model is temporarily unavailable.',
+    )
+
+    assert exc.internal_error_message == 'Gemini failed'
+    assert exc.user_error_message == 'Model is temporarily unavailable.'
+
+
+def test_global_exception_handler_returns_custom_user_error_message() -> None:
+    app = FastAPI()
+    app.add_exception_handler(Exception, global_exception_handler)
+
+    @app.get('/llm-error-custom')
+    def llm_error_custom() -> None:
+        raise LLMUnsupportedProviderException(
+            'bad provider',
+            user_error_message='Unsupported model provider.',
+        )
+
+    client = TestClient(app, raise_server_exceptions=False)
+    response = client.get('/llm-error-custom')
+
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert response.json() == {
+        'code': ErrorCode.INTERNAL_ERROR.value,
+        'detail': 'Unsupported model provider.',
+    }
 
 
 def test_global_exception_handler_returns_app_error_payload() -> None:
@@ -49,7 +89,7 @@ def test_global_exception_handler_returns_app_error_payload() -> None:
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert response.json() == {
         'code': ErrorCode.INTERNAL_ERROR.value,
-        'detail': 'bad provider',
+        'detail': INTERNAL_USER_ERROR_MESSAGE,
     }
 
 
@@ -77,7 +117,7 @@ def test_global_exception_handler_returns_504_for_task_timeout() -> None:
 
     @app.get('/timeout')
     def timeout() -> None:
-        raise PromptTaskTimeoutException('timed out')
+        raise PromptTaskTimeoutException('timed out waiting for task')
 
     client = TestClient(app, raise_server_exceptions=False)
     response = client.get('/timeout')
@@ -85,5 +125,5 @@ def test_global_exception_handler_returns_504_for_task_timeout() -> None:
     assert response.status_code == status.HTTP_504_GATEWAY_TIMEOUT
     assert response.json() == {
         'code': ErrorCode.TASK_TIMEOUT.value,
-        'detail': 'timed out',
+        'detail': TASK_TIMEOUT_USER_ERROR_MESSAGE,
     }
