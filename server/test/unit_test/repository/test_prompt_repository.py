@@ -112,7 +112,7 @@ def test_initialize_prompt_request_raises_when_insert_returns_no_row(
     _setup_transaction(postgres_client)
     postgres_client.execute_and_fetch_one_on.return_value = None
 
-    with pytest.raises(PostgresException, match='Internal server error'):
+    with pytest.raises(PostgresException, match='Failed to initialize prompt request'):
         repository.initialize_prompt_request(PromptRequest(prompt='hello'))
 
 

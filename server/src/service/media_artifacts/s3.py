@@ -96,14 +96,14 @@ class S3Client:
             raise
 
         except (NoCredentialsError, PartialCredentialsError) as exc:
-            logging.error(
-                f'S3Client: invalid credentials for {operation}. error: {exc}'
-            )
-            raise S3Exception('Internal error. Please try again later.') from exc
+            raise S3Exception(
+                f'S3Client: invalid credentials for {operation}. error: {exc}',
+            ) from exc
 
         except ParamValidationError as exc:
-            logging.error(f'S3Client: invalid parameters for {operation}. error: {exc}')
-            raise S3Exception('Internal error. Please try again later.') from exc
+            raise S3Exception(
+                f'S3Client: invalid parameters for {operation}. error: {exc}',
+            ) from exc
 
         except (
             EndpointConnectionError,
@@ -111,17 +111,16 @@ class S3Client:
             ReadTimeoutError,
             ConnectionClosedError,
         ) as exc:
-            logging.error(
-                f'S3Client: {operation} failed due to connection issues. error: {exc}'
-            )
-            raise S3Exception('Internal error. Please try again later.') from exc
+            raise S3Exception(
+                f'S3Client: {operation} failed due to connection issues. error: {exc}',
+            ) from exc
 
         except (ClientError, BotoCoreError) as exc:
-            logging.error(
-                f'S3Client: {operation} failed due to AWS API error. error: {exc}'
-            )
-            raise S3Exception('Internal error. Please try again later.') from exc
+            raise S3Exception(
+                f'S3Client: {operation} failed due to AWS API error. error: {exc}',
+            ) from exc
 
         except Exception as exc:
-            logging.error(f'S3Client: {operation} failed with unexpected error: {exc}')
-            raise S3Exception('Internal error. Please try again later.') from exc
+            raise S3Exception(
+                f'S3Client: {operation} failed with unexpected error: {exc}',
+            ) from exc

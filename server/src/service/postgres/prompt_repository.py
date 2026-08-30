@@ -44,10 +44,9 @@ class PromptRepositoryPostgres(PromptRepositoryBase):
                 conn, prompt_sql, {'prompt': prompt_request.prompt}
             )
             if prompt_row is None:
-                logging.error(
-                    'PromptRepositoryPostgres: Failed to initialize prompt request'
+                raise PostgresException(
+                    'PromptRepositoryPostgres: Failed to initialize prompt request',
                 )
-                raise PostgresException(message='Internal server error')
 
             attachment_rows: List[dict] = []
             if prompt_request.attachments:

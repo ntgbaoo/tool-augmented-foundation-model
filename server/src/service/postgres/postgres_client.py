@@ -73,21 +73,15 @@ class PostgresClient:
                 if row is not None:
                     rows.append(self._normalize_row(row))
                 else:
-                    logging.error(
-                        'PostgresClient: No row returned for query: %s and params: %s',
-                        query,
-                        params,
+                    raise PostgresException(
+                        f'PostgresClient: No row returned for query: {query} '
+                        f'and params: {params}',
                     )
-                    raise PostgresException(message='No row returned for query')
 
         if len(rows) != len(params_list):
-            logging.error(
-                'PostgresClient: Number of rows returned does not match number of params: %s',
-                len(rows),
-                len(params_list),
-            )
             raise PostgresException(
-                message='Number of rows returned does not match number of params'
+                'PostgresClient: Number of rows returned does not match '
+                f'number of params: expected {len(params_list)}, got {len(rows)}',
             )
         return rows
 
@@ -154,14 +148,15 @@ class PostgresClient:
             result = conn.execute(text(query), params)
             row = result.first()
             if row is None:
-                raise PostgresException(message='No row returned for query')
+                raise PostgresException(
+                    f'PostgresClient: No row returned for query: {query} '
+                    f'and params: {params}',
+                )
             rows.append(self._normalize_row(row))
 
         if len(rows) != len(params_list):
-            logging.error(
-                'PostgresClient: Number of rows returned does not match number of params: %s',
-                len(rows),
-                len(params_list),
+            raise PostgresException(
+                'PostgresClient: Number of rows returned does not match '
+                f'number of params: expected {len(params_list)}, got {len(rows)}',
             )
-            raise PostgresException(message='Internal server error')
         return rows

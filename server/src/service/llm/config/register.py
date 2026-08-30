@@ -41,7 +41,7 @@ class AgentRuntimeConfigRegistry:
             return self._configs[name]
         except KeyError as exc:
             raise LLMUnknownAgentRuntimeConfigException(
-                'Internal server error. Please try again later.',
+                f'AgentRuntimeConfigRegistry: Unknown configuration: {name}',
             ) from exc
 
     def names(self) -> frozenset[str]:

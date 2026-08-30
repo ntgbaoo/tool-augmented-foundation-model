@@ -121,7 +121,10 @@ def test_generate_agent_response_wraps_unexpected_errors() -> None:
             return_value=mock_agent,
         ),
     ):
-        with pytest.raises(LLMProviderException, match='agent down'):
+        with pytest.raises(
+            LLMProviderException,
+            match='LLMService: Exception occurred for agent prompt',
+        ):
             service.generate_agent_response('hello', _model_spec(), [])
 
 
@@ -136,5 +139,7 @@ def test_generate_response_wraps_unexpected_errors() -> None:
     with patch(
         'server.src.service.llm.llm_service.create_chat_model', return_value=MagicMock()
     ):
-        with pytest.raises(LLMProviderException, match='provider down'):
+        with pytest.raises(
+            LLMProviderException, match='LLMService: Exception occurred for prompt'
+        ):
             service.generate_response('hello', _model_spec(), ChainType.SIMPLE_CHAIN)
