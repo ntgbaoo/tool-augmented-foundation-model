@@ -44,15 +44,13 @@ class PromptController(ControllerBase[PromptRequest]):
     def handle(self, request: PromptRequest) -> JSONResponse:
         logging.info('PromptController: Received prompt request: %s', request.prompt)
 
-        prompt_request_model, attachments = (
-            self._prompt_repository.initialize_prompt_request(
-                request,
-            )
+        prompt_request_model, media = self._prompt_repository.initialize_prompt_request(
+            request,
         )
         logging.info(
-            'PromptController: Initialized prompt request: %s with %s attachments',
+            'PromptController: Initialized prompt request: %s with %s media item(s)',
             prompt_request_model,
-            len(attachments),
+            len(media),
         )
 
         async_result = process_prompt_request.delay(

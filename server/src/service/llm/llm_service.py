@@ -1,5 +1,5 @@
 import logging
-from typing import Sequence
+from typing import Any, Sequence, cast
 
 from langchain.agents import create_agent
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -11,7 +11,11 @@ from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.credentials import LLMCredentials
 from server.src.service.llm.model.factory import create_chat_model
 from server.src.service.llm.model.model_hyperparameters import ModelSpec
-from server.src.service.llm.prompt_templates.system_prompt import SYSTEM_PROMPT
+from server.src.service.llm.prompt_templates.system_prompt import multimodal_prompt
+from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
+from server.src.service.media_artifacts.runtime_media_repository import (
+    RuntimeMediaRepository,
+)
 
 
 class LLMService:
@@ -59,6 +63,7 @@ class LLMService:
         prompt: str,
         spec: ModelSpec,
         tools: Sequence[BaseTool],
+        runtime_media_repository: RuntimeMediaRepository,
     ) -> str:
         r"""Generate a response using a tool-augmented agent.
 
@@ -66,6 +71,7 @@ class LLMService:
             prompt: The prompt to generate a response from.
             spec: The model specification.
             tools: Tools available to the agent for reasoning.
+            runtime_media_repository: The runtime media repository.
         """
         logging.info(
             'LLMService: Generating agent response for prompt: %s with %d tools',
@@ -76,11 +82,22 @@ class LLMService:
         agent = create_agent(
             model,
             tools=list(tools),
-            system_prompt=SYSTEM_PROMPT,
+            state_schema=MultimodalAgentState,
+            context_schema=ToolRuntimeContext,
+            middleware=[multimodal_prompt],
         )
+        initial_state: MultimodalAgentState = {
+            'media_ids': runtime_media_repository.get_media_ids(),
+            'messages': [HumanMessage(content=prompt)],
+        }
         try:
             logging.info('LLMService: Invoking agent for prompt: %s', prompt)
-            result = agent.invoke({'messages': [HumanMessage(content=prompt)]})
+            result = agent.invoke(
+                cast(Any, initial_state),
+                context=ToolRuntimeContext(
+                    media_repository=runtime_media_repository,
+                ),
+            )
             return result['messages'][-1].text
 
         except AppError:

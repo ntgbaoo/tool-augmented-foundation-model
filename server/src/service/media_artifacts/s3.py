@@ -14,7 +14,7 @@ from botocore.exceptions import (
     PartialCredentialsError,
     ReadTimeoutError,
 )
-from server.src.dto.request.attachment import Attachment
+from server.src.dto.request.media import Media
 from server.src.exception.aws_exception import S3Exception
 from server.src.exception.base import AppError
 
@@ -35,7 +35,7 @@ class S3Client:
             lambda: boto3.client('s3', region_name=region_name),
         )
 
-    def upload_media_artifact(self, media_artifact: Attachment, key: str) -> None:
+    def upload_media_artifact(self, media_artifact: Media, key: str) -> None:
         r"""Upload a media artifact to S3.
 
         Args:

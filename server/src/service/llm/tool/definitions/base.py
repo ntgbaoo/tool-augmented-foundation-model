@@ -1,71 +1,70 @@
 from abc import ABC, abstractmethod
 from typing import Any, Literal
 
+from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool
-from pydantic import BaseModel
+from langgraph.types import Command
+from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
+
+ToolExecutionRuntime = ToolRuntime[
+    ToolRuntimeContext,
+    MultimodalAgentState,
+]
 
 
 class BaseToolDefinition(BaseTool, ABC):
     """Base class for all tool definitions."""
 
     return_direct: bool = False
-    response_format: Literal['content_and_artifact'] = 'content_and_artifact'
+    response_format: Literal['content'] = 'content'
+    handle_tool_error: bool = True
+    handle_validation_error: bool = True
 
-    def _run(self, **kwargs: Any) -> tuple[str, BaseModel]:
+    def _run(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         r"""Run the tool (LangChain contract method).
 
         Args:
+            runtime: The tool runtime.
             **kwargs: The arguments to pass to the tool.
 
         Returns:
-            A tuple of LLM-facing summary content and the full tool artifact.
+            A command to execute the tool.
         """
-        result = self.execute(**kwargs)
-        return self.to_content(result), result
+        return self.execute(runtime, **kwargs)
 
-    async def _arun(self, **kwargs: Any) -> tuple[str, BaseModel]:
+    async def _arun(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         r"""Run the tool asynchronously (LangChain contract method).
 
         Args:
+            runtime: The tool runtime.
             **kwargs: The arguments to pass to the tool.
 
         Returns:
-            A tuple of LLM-facing summary content and the full tool artifact.
+            A command to execute the tool.
         """
-        result = await self.aexecute(**kwargs)
-        return self.to_content(result), result
+        return await self.aexecute(runtime, **kwargs)
 
     @abstractmethod
-    def execute(self, **kwargs: Any) -> BaseModel:
+    def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         r"""Execute the tool.
 
         Args:
+            runtime: The tool runtime.
             **kwargs: The arguments to pass to the tool.
 
         Returns:
-            The result of the tool execution.
+            A command to execute the tool.
         """
         ...
 
-    async def aexecute(self, **kwargs: Any) -> BaseModel:
+    async def aexecute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         r"""Execute the tool asynchronously.
 
         Args:
+            runtime: The tool runtime.
             **kwargs: The arguments to pass to the tool.
 
         Returns:
-            The result of the tool execution.
+            A command to execute the tool.
         """
-        return self.execute(**kwargs)
-
-    @abstractmethod
-    def to_content(self, result: BaseModel) -> str:
-        r"""Build a short summary for the LLM.
-
-        Args:
-            result: The structured tool output.
-
-        Returns:
-            A concise string passed to the LLM as tool message content.
-        """
-        ...
+        return self.execute(runtime, **kwargs)

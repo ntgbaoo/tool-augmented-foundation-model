@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
+from server.src.dto.request.media import ImageMedia
 from server.src.exception.llm_exception import (
     LLMProviderException,
     LLMUnsupportedChainException,
@@ -9,7 +10,11 @@ from server.src.exception.llm_exception import (
 from server.src.service.llm.chain.base import ChainType
 from server.src.service.llm.llm_service import LLMService
 from server.src.service.llm.model.model_hyperparameters import ModelProvider, ModelSpec
-from server.src.service.llm.prompt_templates.system_prompt import SYSTEM_PROMPT
+from server.src.service.llm.prompt_templates.system_prompt import multimodal_prompt
+from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
+from server.src.service.media_artifacts.runtime_media_repository import (
+    RuntimeMediaRepository,
+)
 
 
 def _model_spec() -> ModelSpec:
@@ -72,6 +77,7 @@ def test_generate_agent_response_returns_agent_output() -> None:
         'messages': [AIMessage(content='agent reply')],
     }
     mock_tools = [MagicMock()]
+    runtime_media_repository = RuntimeMediaRepository()
 
     service = LLMService(credentials, chain_factory)
 
@@ -89,6 +95,7 @@ def test_generate_agent_response_returns_agent_output() -> None:
             'hello',
             _model_spec(),
             mock_tools,
+            runtime_media_repository,
         )
 
     assert result == 'agent reply'
@@ -96,10 +103,59 @@ def test_generate_agent_response_returns_agent_output() -> None:
     mock_create_agent.assert_called_once_with(
         mock_model,
         tools=mock_tools,
-        system_prompt=SYSTEM_PROMPT,
+        state_schema=MultimodalAgentState,
+        context_schema=ToolRuntimeContext,
+        middleware=[multimodal_prompt],
     )
     mock_agent.invoke.assert_called_once_with(
-        {'messages': [HumanMessage(content='hello')]},
+        {
+            'media_ids': [],
+            'messages': [HumanMessage(content='hello')],
+        },
+        context=ToolRuntimeContext(media_repository=runtime_media_repository),
+    )
+
+
+def test_generate_agent_response_passes_runtime_media_ids() -> None:
+    credentials = MagicMock()
+    chain_factory = MagicMock()
+    mock_agent = MagicMock()
+    mock_agent.invoke.return_value = {
+        'messages': [AIMessage(content='agent reply')],
+    }
+    runtime_media_repository = RuntimeMediaRepository()
+    runtime_media_repository.add_media_artifact(
+        ImageMedia(content_type='image/png', data=b'first'),
+    )
+    runtime_media_repository.add_media_artifact(
+        ImageMedia(content_type='image/jpeg', data=b'second'),
+    )
+
+    service = LLMService(credentials, chain_factory)
+
+    with (
+        patch(
+            'server.src.service.llm.llm_service.create_chat_model',
+            return_value=MagicMock(),
+        ),
+        patch(
+            'server.src.service.llm.llm_service.create_agent',
+            return_value=mock_agent,
+        ),
+    ):
+        service.generate_agent_response(
+            'segment the image',
+            _model_spec(),
+            [],
+            runtime_media_repository,
+        )
+
+    mock_agent.invoke.assert_called_once_with(
+        {
+            'media_ids': ['image_0', 'image_1'],
+            'messages': [HumanMessage(content='segment the image')],
+        },
+        context=ToolRuntimeContext(media_repository=runtime_media_repository),
     )
 
 
@@ -125,7 +181,12 @@ def test_generate_agent_response_wraps_unexpected_errors() -> None:
             LLMProviderException,
             match='LLMService: Exception occurred for agent prompt',
         ):
-            service.generate_agent_response('hello', _model_spec(), [])
+            service.generate_agent_response(
+                'hello',
+                _model_spec(),
+                [],
+                RuntimeMediaRepository(),
+            )
 
 
 def test_generate_response_wraps_unexpected_errors() -> None:

@@ -3,7 +3,7 @@ from typing import List
 
 from server.src.dto.request.prompt_request import PromptRequest
 from server.src.exception.postgres_exception import PostgresException
-from server.src.model.attachment_model import AttachmentModel
+from server.src.model.media_model import MediaModel
 from server.src.model.prompt_model import (
     PromptRequestModel,
     PromptRequestStatus,
@@ -19,7 +19,7 @@ class PromptRepositoryPostgres(PromptRepositoryBase):
 
     def initialize_prompt_request(
         self, prompt_request: PromptRequest
-    ) -> tuple[PromptRequestModel, List[AttachmentModel]]:
+    ) -> tuple[PromptRequestModel, List[MediaModel]]:
         prompt_sql = """
             INSERT INTO prompt_request (prompt)
             VALUES (:prompt)
@@ -32,10 +32,10 @@ class PromptRepositoryPostgres(PromptRepositoryBase):
                 updated_at
         """
 
-        attachment_sql = """
-            INSERT INTO request_attachments (prompt_request_id, content_type, data, kind)
+        media_sql = """
+            INSERT INTO request_media (prompt_request_id, content_type, data, kind)
             VALUES (:prompt_request_id, :content_type, :data, :kind)
-            RETURNING request_attachment_id, prompt_request_id, content_type, data, kind, created_at
+            RETURNING request_media_id, prompt_request_id, content_type, data, kind, created_at
         """
         logging.info('PromptRepositoryPostgres: Initializing prompt request')
 
@@ -48,26 +48,26 @@ class PromptRepositoryPostgres(PromptRepositoryBase):
                     'PromptRepositoryPostgres: Failed to initialize prompt request',
                 )
 
-            attachment_rows: List[dict] = []
-            if prompt_request.attachments:
+            media_rows: List[dict] = []
+            if prompt_request.media:
                 params_list = [
                     {
                         'prompt_request_id': prompt_row['prompt_request_id'],
-                        'content_type': a.content_type,
-                        'data': a.data,
-                        'kind': a.kind.value,
+                        'content_type': item.content_type,
+                        'data': item.data,
+                        'kind': item.kind.value,
                     }
-                    for a in prompt_request.attachments
+                    for item in prompt_request.media
                 ]
-                attachment_rows = self._postgres_client.executemany_and_fetch_all_on(
+                media_rows = self._postgres_client.executemany_and_fetch_all_on(
                     conn,
-                    attachment_sql,
+                    media_sql,
                     params_list,
                 )
 
         return (
             PromptRequestModel.model_validate(prompt_row),
-            [AttachmentModel.model_validate(r) for r in attachment_rows],
+            [MediaModel.model_validate(r) for r in media_rows],
         )
 
     def get_prompt_request(self, prompt_request_id: str) -> PromptRequestModel:

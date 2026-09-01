@@ -1,30 +1,30 @@
 from datetime import datetime
 
 from pydantic import BaseModel, field_validator
-from server.src.dto.request.attachment import AttachmentKind
+from server.src.dto.request.media import MediaKind
 from server.src.utils.str_util import is_valid_uuid
 
 
-class AttachmentModel(BaseModel):
-    r"""Attachment model.
+class MediaModel(BaseModel):
+    r"""Media model.
 
     Attributes:
-        request_attachment_id: The id of the attachment.
+        request_media_id: The id of the media.
         prompt_request_id: The id of the prompt request.
-        content_type: The content type of the attachment.
-        data: The data of the attachment - base64 encoded.
-        kind: The kind of the attachment.
-        created_at: The timestamp of the attachment creation.
+        content_type: The content type of the media.
+        data: The data of the media - base64 encoded.
+        kind: The kind of the media.
+        created_at: The timestamp of the media creation.
     """
 
-    request_attachment_id: str
+    request_media_id: str
     prompt_request_id: str
     content_type: str
     data: bytes
-    kind: AttachmentKind
+    kind: MediaKind
     created_at: datetime
 
-    @field_validator('request_attachment_id', 'prompt_request_id', mode='after')
+    @field_validator('request_media_id', 'prompt_request_id', mode='after')
     @classmethod
     def validate_uuid(cls, value: str | None) -> str | None:
         if value is None:

@@ -12,7 +12,7 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
     with (
         patch('server.src.service.ServiceContainter.PostgresClient'),
         patch('server.src.service.ServiceContainter.PromptRepositoryPostgres'),
-        patch('server.src.service.ServiceContainter.AttachmentRepositoryPostgres'),
+        patch('server.src.service.ServiceContainter.MediaRepositoryPostgres'),
         patch(
             'server.src.service.ServiceContainter.LLMCredentials'
         ) as mock_credentials,

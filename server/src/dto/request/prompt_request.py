@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from pydantic import Field
-from server.src.dto.request.attachment import AttachmentUnion
+from server.src.dto.request.media import MediaUnion
 from server.src.dto.request.request_base import RequestBase
 from server.src.global_config import GlobalConfig
 
@@ -16,7 +16,7 @@ class PromptRequest(RequestBase):
         max_length=global_config.prompt_max_length,
     )
 
-    attachments: Optional[List[AttachmentUnion]] = Field(
+    media: Optional[List[MediaUnion]] = Field(
         default=None,
-        description='Optional file attachments included with the prompt',
+        description='Optional media included with the prompt',
     )

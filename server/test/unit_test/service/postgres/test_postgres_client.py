@@ -190,7 +190,7 @@ def test_executemany_and_fetch_all_on_returns_normalized_rows(
     client = PostgresClient('postgresql+psycopg://u:p@localhost/db')
     rows = client.executemany_and_fetch_all_on(
         mock_conn,
-        'INSERT INTO request_attachments (prompt_request_id) VALUES (:prompt_request_id) RETURNING prompt_request_id',
+        'INSERT INTO request_media (prompt_request_id) VALUES (:prompt_request_id) RETURNING prompt_request_id',
         [{'prompt_request_id': 'a'}, {'prompt_request_id': 'b'}],
     )
 

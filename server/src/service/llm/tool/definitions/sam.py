@@ -1,8 +1,19 @@
+import io
 from pathlib import Path
 from typing import Any, List, Optional, Type
 
+import numpy as np
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import ToolException
+from langgraph.types import Command
+from PIL import Image
 from pydantic import BaseModel, Field, PrivateAttr
-from server.src.service.llm.tool.definitions.base import BaseToolDefinition
+from server.src.dto.request.media import ImageMedia, Media, MediaKind
+from server.src.service.llm.tool.definitions.base import (
+    BaseToolDefinition,
+    ToolExecutionRuntime,
+)
+from server.src.utils.torch_util import get_device
 from ultralytics.models import FastSAM
 from ultralytics.utils.downloads import attempt_download_asset
 
@@ -10,8 +21,8 @@ DEFAULT_FASTSAM_MODEL_ID = 'FastSAM-s.pt'
 
 
 class ImageSegmentationToolInput(BaseModel):
-    image_path: str = Field(
-        description='The path to the image to segment.',
+    image_id: str = Field(
+        description='The id of the image within global context to segment.',
         min_length=1,
     )
     min_confidence: float = Field(
@@ -22,9 +33,20 @@ class ImageSegmentationToolInput(BaseModel):
     )
 
 
+class SegmentedImage(BaseModel):
+    image: Media = Field(
+        description='The segmented image.',
+    )
+    scores: float = Field(
+        description='The confidence score of the segmented image.',
+        ge=0.0,
+        le=1.0,
+    )
+
+
 class ImageSegmentationToolOutput(BaseModel):
-    components: Optional[List[str]] = Field(
-        description='List of image paths for each component,',
+    components: Optional[List[SegmentedImage]] = Field(
+        description='List of segmented images for each component.',
         default=None,
     )
 
@@ -41,6 +63,7 @@ class ImageSegmentationTool(BaseToolDefinition):
     pretrain_models_path: Path = Field(
         description='The path to the pretrain models directory.',
     )
+
     _model: Any = PrivateAttr(default=None)
     _weights_path: Path = PrivateAttr()
 
@@ -52,16 +75,109 @@ class ImageSegmentationTool(BaseToolDefinition):
             attempt_download_asset(weights_path.resolve())
         self._model = FastSAM(str(weights_path))
 
-    def execute(self, **kwargs: Any) -> ImageSegmentationToolOutput:
-        ImageSegmentationToolInput.model_validate(kwargs)
-        return ImageSegmentationToolOutput(
-            components=['example_component_1.png', 'example_component_2.png']
+    def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
+        # 1. Input validation
+        media_repository = runtime.context.media_repository
+        input = ImageSegmentationToolInput.model_validate(kwargs)
+        device = get_device()
+        self._model.to(device)
+        media: Media | None = media_repository.get_media_artifact(input.image_id)
+
+        if media is None:
+            raise ToolException(
+                f'Image with id {input.image_id} not found in media repository.'
+                f'Please select an images from this list: {media_repository.get_media_ids()}'
+            )
+
+        if media.kind != MediaKind.IMAGE:
+            raise ToolException(
+                f'Media with id {input.image_id} is not an image.'
+                f'Please select an image from this list: {media_repository.get_media_ids()}'
+            )
+
+        # 2. Segment the image
+        image = Image.open(io.BytesIO(media.data)).convert('RGB')
+        image_array = np.array(image)
+        batch_results = self._model(
+            image_array,
+            device=device,
+            retina_masks=True,
+            imgsz=1024,
+            conf=input.min_confidence,
+            iou=0.9,
+            verbose=False,
         )
 
-    def to_content(self, result: BaseModel) -> str:
-        output = ImageSegmentationToolOutput.model_validate(result)
-        components = output.components or []
-        return f"""
-        Image segmented successfully. There are {len(components)} components in the image.
-        The components are: {components}
+        segments = batch_results[0]
+
+        if segments.masks is not None:
+            masks = segments.masks.data.cpu().numpy().astype(bool)
+            boxes = segments.boxes.xyxy.cpu().numpy().astype(int)
+            scores = segments.boxes.conf.cpu().numpy().astype(float)
+
+            keep = scores >= input.min_confidence
+        else:
+            keep = []
+
+        if len(keep) == 0 or not keep.any():
+            return Command(
+                update={
+                    'messages': [
+                        ToolMessage(
+                            content=f'No segments found with confidence >= {input.min_confidence}.',
+                            tool_call_id=runtime.tool_call_id,
+                        )
+                    ],
+                }
+            )
+
+        masks = masks[keep]
+        boxes = boxes[keep]
+        scores = scores[keep]
+
+        # 3. Preparing the output
+        results = []
+        new_media_ids = []
+        response = f"""
+        Image segmented successfully. There are {len(masks)} segments with confidence >= {input.min_confidence}.
+
+        The segments are:
         """
+
+        for mask, box, score in zip(masks, boxes, scores):
+            rgba = np.dstack([image_array, (mask * 255).astype(np.uint8)])
+            x1, y1, x2, y2 = box
+            cutout = rgba[y1:y2, x1:x2]
+
+            buffer = io.BytesIO()
+            Image.fromarray(cutout, mode='RGBA').save(buffer, format='PNG')
+            media = ImageMedia(
+                content_type='image/png',
+                data=buffer.getvalue(),
+            )
+
+            media_id = media_repository.add_media_artifact(media)
+            new_media_ids.append(media_id)
+
+            results.append(
+                SegmentedImage(
+                    image=media,
+                    scores=score,
+                )
+            )
+            response += f"""
+            - Segment with image id {media_id} and confidence {score}
+            """
+
+        return Command(
+            update={
+                'media_ids': new_media_ids,
+                'messages': [
+                    ToolMessage(
+                        content=response,
+                        tool_call_id=runtime.tool_call_id,
+                        artifact=ImageSegmentationToolOutput(components=results),
+                    )
+                ],
+            }
+        )

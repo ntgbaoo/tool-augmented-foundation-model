@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
-from server.src.dto.request.attachment import AttachmentKind, ImageAttachment
+from server.src.dto.request.media import ImageMedia, MediaKind
 from server.src.dto.request.prompt_request import PromptRequest
 from server.src.exception.postgres_exception import PostgresException
 from server.src.model.prompt_model import PromptRequestStatus
@@ -22,13 +22,13 @@ def _sample_request_row() -> dict:
     }
 
 
-def _sample_attachment_row(prompt_request_id: str) -> dict:
+def _sample_media_row(prompt_request_id: str) -> dict:
     return {
-        'request_attachment_id': str(uuid4()),
+        'request_media_id': str(uuid4()),
         'prompt_request_id': prompt_request_id,
         'content_type': 'image/png',
         'data': b'png-bytes',
-        'kind': AttachmentKind.IMAGE.value,
+        'kind': MediaKind.IMAGE.value,
         'created_at': datetime.now(timezone.utc),
     }
 
@@ -59,7 +59,7 @@ def repository(postgres_client: MagicMock) -> PromptRepositoryPostgres:
     return PromptRepositoryPostgres(postgres_client)
 
 
-def test_initialize_prompt_request_returns_model_and_empty_attachments(
+def test_initialize_prompt_request_returns_model_and_empty_media(
     repository: PromptRepositoryPostgres,
     postgres_client: MagicMock,
 ) -> None:
@@ -67,13 +67,13 @@ def test_initialize_prompt_request_returns_model_and_empty_attachments(
     _setup_transaction(postgres_client)
     postgres_client.execute_and_fetch_one_on.return_value = row
 
-    prompt_model, attachments = repository.initialize_prompt_request(
+    prompt_model, media = repository.initialize_prompt_request(
         PromptRequest(prompt='hello'),
     )
 
     assert prompt_model.prompt_request_id == row['prompt_request_id']
     assert prompt_model.prompt == 'hello'
-    assert attachments == []
+    assert media == []
     postgres_client.transaction.assert_called_once()
     postgres_client.execute_and_fetch_one_on.assert_called_once()
     _, _, params = postgres_client.execute_and_fetch_one_on.call_args.args
@@ -81,28 +81,28 @@ def test_initialize_prompt_request_returns_model_and_empty_attachments(
     postgres_client.executemany_and_fetch_all_on.assert_not_called()
 
 
-def test_initialize_prompt_request_returns_attachments(
+def test_initialize_prompt_request_returns_media(
     repository: PromptRepositoryPostgres,
     postgres_client: MagicMock,
 ) -> None:
     row = _sample_request_row()
-    attachment_row = _sample_attachment_row(row['prompt_request_id'])
+    media_row = _sample_media_row(row['prompt_request_id'])
     _setup_transaction(postgres_client)
     postgres_client.execute_and_fetch_one_on.return_value = row
-    postgres_client.executemany_and_fetch_all_on.return_value = [attachment_row]
-    image = ImageAttachment(content_type='image/png', data=b'png-bytes')
+    postgres_client.executemany_and_fetch_all_on.return_value = [media_row]
+    image = ImageMedia(content_type='image/png', data=b'png-bytes')
 
-    prompt_model, attachments = repository.initialize_prompt_request(
-        PromptRequest(prompt='hello', attachments=[image]),
+    prompt_model, media = repository.initialize_prompt_request(
+        PromptRequest(prompt='hello', media=[image]),
     )
 
     assert prompt_model.prompt_request_id == row['prompt_request_id']
-    assert len(attachments) == 1
-    assert attachments[0].prompt_request_id == row['prompt_request_id']
+    assert len(media) == 1
+    assert media[0].prompt_request_id == row['prompt_request_id']
     postgres_client.executemany_and_fetch_all_on.assert_called_once()
     _, _, params_list = postgres_client.executemany_and_fetch_all_on.call_args.args
     assert params_list[0]['prompt_request_id'] == row['prompt_request_id']
-    assert params_list[0]['kind'] == AttachmentKind.IMAGE.value
+    assert params_list[0]['kind'] == MediaKind.IMAGE.value
 
 
 def test_initialize_prompt_request_raises_when_insert_returns_no_row(

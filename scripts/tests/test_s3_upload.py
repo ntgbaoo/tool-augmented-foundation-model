@@ -29,7 +29,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import boto3
 from dotenv import load_dotenv
-from server.src.dto.request.attachment import ImageAttachment
+from server.src.dto.request.media import ImageMedia
 from server.src.service.media_artifacts.s3 import S3Client
 
 # Presigned URL lifetime for smoke test downloads
@@ -50,8 +50,8 @@ def _load_image(image_path: Path | None) -> tuple[bytes, str]:
     content_type = (
         mimetypes.guess_type(image_path.name)[0] or 'application/octet-stream'
     )
-    if content_type not in ImageAttachment.ALLOWED_CONTENT_TYPES:
-        allowed = ', '.join(sorted(ImageAttachment.ALLOWED_CONTENT_TYPES))
+    if content_type not in ImageMedia.ALLOWED_CONTENT_TYPES:
+        allowed = ', '.join(sorted(ImageMedia.ALLOWED_CONTENT_TYPES))
         raise ValueError(
             f'Unsupported content type {content_type!r}. Allowed: {allowed}',
         )
@@ -96,11 +96,11 @@ def main() -> int:
     extension = mimetypes.guess_extension(content_type) or '.png'
     key = args.key or f'smoke-tests/{uuid.uuid4()}{extension}'
 
-    attachment = ImageAttachment(content_type=content_type, data=image_bytes)
+    media = ImageMedia(content_type=content_type, data=image_bytes)
     client = S3Client(bucket_name=bucket_name, region_name=region_name)
 
     print(f'Uploading to s3://{bucket_name}/{key} ({len(image_bytes)} bytes)...')
-    client.upload_media_artifact(attachment, key)
+    client.upload_media_artifact(media, key)
 
     boto3.client('s3', region_name=region_name).head_object(
         Bucket=bucket_name,

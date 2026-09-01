@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import List, Tuple
 
 from server.src.dto.request.prompt_request import PromptRequest
-from server.src.model.attachment_model import AttachmentModel
+from server.src.model.media_model import MediaModel
 from server.src.model.prompt_model import (
     PromptRequestModel,
     PromptRequestStatus,
@@ -14,7 +14,7 @@ class PromptRepositoryBase(ABC):
     @abstractmethod
     def initialize_prompt_request(
         self, prompt_request: PromptRequest
-    ) -> Tuple[PromptRequestModel, List[AttachmentModel]]:
+    ) -> Tuple[PromptRequestModel, List[MediaModel]]:
         """Initialize a prompt request and return the request id.
 
         Args:
