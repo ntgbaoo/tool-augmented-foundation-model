@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Encode attachment files as base64 and write a Postman-ready /prompt JSON payload.
+"""Encode media files as base64 and write a Postman-ready /prompt JSON payload.
 
 Usage:
-    uv run python scripts/encode_attachments.py /path/to/attachments
-    uv run python scripts/encode_attachments.py /path/to/attachments --prompt "Describe this"
-    uv run python scripts/encode_attachments.py /path/to/attachments --output my_payload.json
+    uv run python scripts/encode_media.py /path/to/media
+    uv run python scripts/encode_media.py /path/to/media --prompt "Describe this"
+    uv run python scripts/encode_media.py /path/to/media --output my_payload.json
 
 Reads every file in the folder (non-recursive, skips hidden files and the output file)
 and writes a JSON body you can paste into Postman for POST /prompt.
@@ -53,7 +53,7 @@ EXTENSION_TO_CONTENT_TYPE: dict[str, str] = {
 }
 
 
-def infer_attachment_meta(path: Path) -> tuple[str, str]:
+def infer_media_meta(path: Path) -> tuple[str, str]:
     extension = path.suffix.lower()
     kind = EXTENSION_TO_KIND.get(extension)
     if kind is None:
@@ -81,7 +81,7 @@ def infer_attachment_meta(path: Path) -> tuple[str, str]:
 
 
 def encode_file(path: Path) -> dict[str, str]:
-    kind, content_type = infer_attachment_meta(path)
+    kind, content_type = infer_media_meta(path)
     raw = path.read_bytes()
     if kind == 'csv':
         raw.decode('utf-8')
@@ -107,21 +107,21 @@ def collect_files(folder: Path, output_path: Path) -> list[Path]:
 
 
 def build_payload(folder: Path, prompt: str, output_path: Path) -> dict[str, object]:
-    attachments = [encode_file(path) for path in collect_files(folder, output_path)]
+    media = [encode_file(path) for path in collect_files(folder, output_path)]
     return {
         'prompt': prompt,
-        'attachments': attachments,
+        'media': media,
     }
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description='Encode folder attachments to base64 for POST /prompt in Postman.',
+        description='Encode folder media to base64 for POST /prompt in Postman.',
     )
     parser.add_argument(
         'folder',
         type=Path,
-        help='Folder containing image, audio, or CSV attachment files',
+        help='Folder containing image, audio, or CSV media files',
     )
     parser.add_argument(
         '--prompt',
@@ -153,12 +153,12 @@ def main() -> int:
         return 1
 
     output_path.write_text(json.dumps(payload, indent=2), encoding='utf-8')
-    print(f'Wrote {len(payload["attachments"])} attachment(s) to {output_path}')
-    for attachment in payload['attachments']:
-        data_len = len(attachment['data'])
+    print(f'Wrote {len(payload["media"])} media item(s) to {output_path}')
+    for item in payload['media']:
+        data_len = len(item['data'])
         print(
-            f'  - kind={attachment["kind"]} '
-            f'content_type={attachment["content_type"]} '
+            f'  - kind={item["kind"]} '
+            f'content_type={item["content_type"]} '
             f'base64_chars={data_len}',
         )
     return 0

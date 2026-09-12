@@ -7,24 +7,24 @@ from typing import Annotated, ClassVar, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class AttachmentKind(str, Enum):
+class MediaKind(str, Enum):
     IMAGE = 'image'
     AUDIO = 'audio'
     CSV = 'csv'
 
 
-class Attachment(BaseModel, ABC):
-    r"""Attachment model.
+class Media(BaseModel, ABC):
+    r"""Media model.
 
     Attributes:
-        content_type: The content type of the attachment.
-        data: The data of the attachment - base64 encoded.
-        kind: The kind of the attachment.
+        content_type: The content type of the media.
+        data: The data of the media - base64 encoded.
+        kind: The kind of the media.
     """
 
     content_type: str = Field(
         ...,
-        description='The content type of the attachment',
+        description='The content type of the media',
         min_length=1,
         max_length=255,
         examples=[
@@ -36,16 +36,16 @@ class Attachment(BaseModel, ABC):
     )
     data: bytes = Field(
         ...,
-        description='The data of the attachment - base64 encoded',
+        description='The data of the media - base64 encoded',
         min_length=1,
     )
-    kind: AttachmentKind = Field(
+    kind: MediaKind = Field(
         ...,
-        description='The kind of the attachment',
+        description='The kind of the media',
         examples=[
-            AttachmentKind.IMAGE,
-            AttachmentKind.AUDIO,
-            AttachmentKind.CSV,
+            MediaKind.IMAGE,
+            MediaKind.AUDIO,
+            MediaKind.CSV,
         ],
     )
 
@@ -76,14 +76,14 @@ class Attachment(BaseModel, ABC):
             try:
                 return base64.b64decode(value, validate=True)
             except binascii.Error as exc:
-                raise ValueError('Attachment data must be valid base64') from exc
+                raise ValueError('Media data must be valid base64') from exc
         if isinstance(value, bytes):
             return value
-        raise TypeError('Attachment data must be a base64 string or bytes')
+        raise TypeError('Media data must be a base64 string or bytes')
 
 
-class ImageAttachment(Attachment):
-    r"""Image attachment model.
+class ImageMedia(Media):
+    r"""Image media model.
 
     Allowed content types:
         - image/png
@@ -101,7 +101,7 @@ class ImageAttachment(Attachment):
         },
     )
 
-    kind: Literal[AttachmentKind.IMAGE] = AttachmentKind.IMAGE
+    kind: Literal[MediaKind.IMAGE] = MediaKind.IMAGE
 
     @field_validator('content_type')
     @classmethod
@@ -116,8 +116,8 @@ class ImageAttachment(Attachment):
         return normalized
 
 
-class AudioAttachment(Attachment):
-    r"""Audio attachment model.
+class AudioMedia(Media):
+    r"""Audio media model.
 
     Allowed content types:
         - audio/mpeg
@@ -141,7 +141,7 @@ class AudioAttachment(Attachment):
         },
     )
 
-    kind: Literal[AttachmentKind.AUDIO] = AttachmentKind.AUDIO
+    kind: Literal[MediaKind.AUDIO] = MediaKind.AUDIO
 
     @field_validator('content_type')
     @classmethod
@@ -156,8 +156,8 @@ class AudioAttachment(Attachment):
         return normalized
 
 
-class CsvAttachment(Attachment):
-    r"""CSV attachment model.
+class CsvMedia(Media):
+    r"""CSV media model.
 
     Allowed content types:
         - text/csv
@@ -173,7 +173,7 @@ class CsvAttachment(Attachment):
         },
     )
 
-    kind: Literal[AttachmentKind.CSV] = AttachmentKind.CSV
+    kind: Literal[MediaKind.CSV] = MediaKind.CSV
 
     @field_validator('content_type')
     @classmethod
@@ -193,11 +193,11 @@ class CsvAttachment(Attachment):
         try:
             data.decode('utf-8')
         except UnicodeDecodeError as exc:
-            raise ValueError('CSV attachment must be valid UTF-8 text') from exc
+            raise ValueError('CSV media must be valid UTF-8 text') from exc
         return data
 
 
-AttachmentUnion = Annotated[
-    Union[ImageAttachment, AudioAttachment, CsvAttachment],
+MediaUnion = Annotated[
+    Union[ImageMedia, AudioMedia, CsvMedia],
     Field(discriminator='kind'),
 ]

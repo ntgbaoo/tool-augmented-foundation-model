@@ -7,7 +7,7 @@ server:
 	uv run python -m server.src.main
 
 worker:
-	uv run celery -A server.src.celery_app:celery worker --loglevel=info
+	uv run celery -A server.src.celery_app:celery worker --loglevel=info --pool=solo
 
 scheduler:
 	uv run celery -A server.src.celery_app:celery beat --loglevel=info

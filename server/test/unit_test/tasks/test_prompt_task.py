@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+from server.src.dto.request.media import MediaKind
+from server.src.model.media_model import MediaModel
 from server.src.model.prompt_model import (
     PromptRequestModel,
     PromptRequestStatus,
@@ -14,6 +16,9 @@ from server.src.service.llm.model.model_hyperparameters import (
     ModelProvider,
     ModelSpec,
 )
+from server.src.service.media_artifacts.runtime_media_repository import (
+    RuntimeMediaRepository,
+)
 from server.src.tasks import prompt_task
 
 
@@ -25,6 +30,17 @@ def _prompt_request_model() -> PromptRequestModel:
         status=PromptRequestStatus.PROCESSING,
         created_at=now,
         updated_at=now,
+    )
+
+
+def _media_model(prompt_request_id: str) -> MediaModel:
+    return MediaModel(
+        request_media_id=str(uuid4()),
+        prompt_request_id=prompt_request_id,
+        content_type='image/png',
+        data=b'png-bytes',
+        kind=MediaKind.IMAGE,
+        created_at=datetime.now(timezone.utc),
     )
 
 
@@ -49,13 +65,18 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
         created_at=datetime.now(timezone.utc),
     )
     agent_runtime_config = _agent_runtime_config()
+    media_model = _media_model(prompt_request_model.prompt_request_id)
 
-    repository = MagicMock()
-    repository.get_prompt_request.return_value = prompt_request_model
-    repository.save_prompt_response.return_value = prompt_response_model
+    prompt_repository = MagicMock()
+    prompt_repository.get_prompt_request.return_value = prompt_request_model
+    prompt_repository.save_prompt_response.return_value = prompt_response_model
+
+    media_repository = MagicMock()
+    media_repository.get_media.return_value = [media_model]
 
     service_container = MagicMock()
-    service_container.prompt_repository = repository
+    service_container.prompt_repository = prompt_repository
+    service_container.media_repository = media_repository
     service_container.tool_registry.get_tools.return_value = []
     service_container.llm_service.generate_agent_response.return_value = (
         prompt_response_model.response
@@ -80,6 +101,11 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
             'get_agent_runtime_config',
             return_value=agent_runtime_config,
         ) as mock_get_agent_runtime_config,
+        patch.object(
+            prompt_task,
+            'RuntimeMediaRepository',
+            wraps=RuntimeMediaRepository,
+        ) as mock_runtime_media_repository_cls,
     ):
         result = prompt_task.process_prompt_request(
             prompt_request_model.prompt_request_id,
@@ -90,7 +116,13 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
         'prompt_response_id': prompt_response_model.prompt_response_id,
         'result': prompt_response_model.response,
     }
-    repository.update_prompt_request_status.assert_called_once_with(
+    media_repository.get_media.assert_called_once_with(
+        prompt_request_model.prompt_request_id,
+    )
+    mock_runtime_media_repository_cls.from_media_models.assert_called_once_with(
+        [media_model],
+    )
+    prompt_repository.update_prompt_request_status.assert_called_once_with(
         prompt_request_model.prompt_request_id,
         PromptRequestStatus.COMPLETED,
     )
@@ -101,3 +133,6 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
     assert call_kwargs['prompt'] == prompt_request_model.prompt
     assert call_kwargs['spec'] == agent_runtime_config.model_spec
     assert call_kwargs['tools'] == []
+    assert isinstance(call_kwargs['runtime_media_repository'], RuntimeMediaRepository)
+    assert call_kwargs['runtime_media_repository'].get_media_ids() == ['image_0']
+    assert call_kwargs['prompt_request_id'] == prompt_request_model.prompt_request_id

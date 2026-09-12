@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -12,7 +13,7 @@ from botocore.exceptions import (
     PartialCredentialsError,
     ReadTimeoutError,
 )
-from server.src.dto.request.attachment import ImageAttachment
+from server.src.dto.request.media import ImageMedia
 from server.src.exception.aws_exception import S3_USER_ERROR_MESSAGE, S3Exception
 from server.src.exception.base import AppError, ErrorCode
 from server.src.service.media_artifacts.s3 import S3Client
@@ -42,8 +43,8 @@ def _client_error(code: str, message: str) -> ClientError:
     )
 
 
-def _image_attachment() -> ImageAttachment:
-    return ImageAttachment(content_type='image/png', data=b'png-bytes')
+def _image_media() -> ImageMedia:
+    return ImageMedia(content_type='image/png', data=b'png-bytes')
 
 
 def test_init_creates_boto3_s3_client(
@@ -59,9 +60,9 @@ def test_upload_media_artifact_calls_put_object(
     s3_mocks: tuple[S3Client, MagicMock, MagicMock],
 ) -> None:
     client, mock_s3_client, _ = s3_mocks
-    attachment = _image_attachment()
+    media = _image_media()
 
-    client.upload_media_artifact(attachment, 'smoke-tests/demo.png')
+    client.upload_media_artifact(media, 'smoke-tests/demo.png')
 
     mock_s3_client.put_object.assert_called_once_with(
         Bucket=BUCKET_NAME,
@@ -117,7 +118,7 @@ def test_upload_raises_s3_exception_for_credential_errors(
     with pytest.raises(
         S3Exception, match='invalid credentials for upload artifact'
     ) as exc_info:
-        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+        client.upload_media_artifact(_image_media(), 'smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is side_effect
     assert exc_info.value.user_error_message == S3_USER_ERROR_MESSAGE
@@ -133,7 +134,7 @@ def test_upload_raises_s3_exception_for_param_validation_error(
     with pytest.raises(
         S3Exception, match='invalid parameters for upload artifact'
     ) as exc_info:
-        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+        client.upload_media_artifact(_image_media(), 'smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is error
 
@@ -155,7 +156,7 @@ def test_upload_raises_s3_exception_for_connection_errors(
     mock_s3_client.put_object.side_effect = side_effect
 
     with pytest.raises(S3Exception, match='connection issues') as exc_info:
-        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+        client.upload_media_artifact(_image_media(), 'smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is side_effect
 
@@ -168,7 +169,7 @@ def test_upload_raises_s3_exception_for_client_error(
     mock_s3_client.put_object.side_effect = error
 
     with pytest.raises(S3Exception, match='AWS API error') as exc_info:
-        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+        client.upload_media_artifact(_image_media(), 'smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is error
 
@@ -181,7 +182,7 @@ def test_upload_raises_s3_exception_for_botocore_error(
     mock_s3_client.put_object.side_effect = error
 
     with pytest.raises(S3Exception, match='AWS API error') as exc_info:
-        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+        client.upload_media_artifact(_image_media(), 'smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is error
 
@@ -194,7 +195,7 @@ def test_upload_raises_s3_exception_for_unexpected_error(
     mock_s3_client.put_object.side_effect = error
 
     with pytest.raises(S3Exception, match='unexpected error') as exc_info:
-        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+        client.upload_media_artifact(_image_media(), 'smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is error
 
@@ -213,7 +214,7 @@ def test_upload_reraises_app_error(
     mock_s3_client.put_object.side_effect = error
 
     with pytest.raises(CustomAppError, match='already handled'):
-        client.upload_media_artifact(_image_attachment(), 'smoke-tests/demo.png')
+        client.upload_media_artifact(_image_media(), 'smoke-tests/demo.png')
 
 
 def test_presigned_get_url_raises_s3_exception_for_client_error(
@@ -227,6 +228,39 @@ def test_presigned_get_url_raises_s3_exception_for_client_error(
         client.presigned_get_url('smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is error
+
+
+def test_upload_media_artifact_async_calls_put_object(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    media = _image_media()
+
+    asyncio.run(client.upload_media_artifact_async(media, 'async/demo.png'))
+
+    mock_s3_client.put_object.assert_called_once_with(
+        Bucket=BUCKET_NAME,
+        Key='async/demo.png',
+        Body=b'png-bytes',
+        ContentType='image/png',
+    )
+
+
+def test_presigned_get_url_async_returns_generated_url(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+
+    url = asyncio.run(
+        client.presigned_get_url_async('async/object.png', expires_in=120),
+    )
+
+    assert url == 'https://example.com/presigned'
+    mock_s3_client.generate_presigned_url.assert_called_once_with(
+        'get_object',
+        Params={'Bucket': BUCKET_NAME, 'Key': 'async/object.png'},
+        ExpiresIn=120,
+    )
 
 
 def test_init_raises_s3_exception_when_boto3_client_fails() -> None:

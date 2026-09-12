@@ -61,3 +61,31 @@ def test_global_config_pretrain_models_path_from_env(monkeypatch) -> None:
         config = GlobalConfig()
 
     assert config.pretrain_models_path == Path('/data/models')
+
+
+def test_global_config_s3_defaults(monkeypatch) -> None:
+    _reset_global_config()
+    monkeypatch.delenv('S3_BUCKET_NAME', raising=False)
+    monkeypatch.delenv('AWS_REGION', raising=False)
+    monkeypatch.delenv('PUBLISHED_MEDIA_S3_PREFIX', raising=False)
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    assert config.s3_bucket_name == ''
+    assert config.aws_region_name == ''
+    assert config.published_media_s3_prefix == 'local/published_media'
+
+
+def test_global_config_s3_from_env(monkeypatch) -> None:
+    _reset_global_config()
+    monkeypatch.setenv('S3_BUCKET_NAME', 'my-bucket')
+    monkeypatch.setenv('AWS_REGION', 'eu-west-1')
+    monkeypatch.setenv('PUBLISHED_MEDIA_S3_PREFIX', 'prod/published')
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    assert config.s3_bucket_name == 'my-bucket'
+    assert config.aws_region_name == 'eu-west-1'
+    assert config.published_media_s3_prefix == 'prod/published'
