@@ -1,15 +1,31 @@
 from abc import ABC, abstractmethod
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from langchain.tools import ToolRuntime
-from langchain_core.tools import BaseTool
+from langchain_core.tools import BaseTool, InjectedToolArg
 from langgraph.types import Command
+from pydantic import BaseModel, ConfigDict
 from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
 
 ToolExecutionRuntime = ToolRuntime[
     ToolRuntimeContext,
     MultimodalAgentState,
 ]
+
+
+class RuntimeAwareToolInput(BaseModel):
+    r"""Base input schema for tools that receive LangGraph-injected runtime context.
+
+    The ``runtime`` field is supplied by LangGraph at execution time and is
+    excluded from the JSON schema sent to the language model.
+    """
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    runtime: Annotated[
+        ToolRuntime[ToolRuntimeContext, MultimodalAgentState] | None,
+        InjectedToolArg,
+    ] = None
 
 
 class BaseToolDefinition(BaseTool, ABC):

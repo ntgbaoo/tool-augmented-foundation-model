@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import Callable
 from typing import TypeVar
@@ -58,6 +59,31 @@ class S3Client:
             ),
         )
 
+    async def upload_media_artifact_async(
+        self, media_artifact: Media, key: str
+    ) -> None:
+        r"""Upload a media artifact to S3 without blocking the event loop.
+
+        Args:
+            media_artifact (Media): The media artifact to upload.
+            key (str): The S3 object key.
+
+        Raises:
+            S3Exception: If the upload fails due to AWS or connectivity errors.
+        """
+        logging.info(
+            f'S3Client: async uploading {media_artifact.content_type}({media_artifact.kind}) artifact to {key}'
+        )
+        await self._try_catch_async(
+            'upload artifact',
+            lambda: self._s3_client.put_object(
+                Bucket=self._bucket_name,
+                Key=key,
+                Body=media_artifact.data,
+                ContentType=media_artifact.content_type,
+            ),
+        )
+
     def presigned_get_url(self, key: str, expires_in: int = 3600) -> str:
         r"""Generate a presigned URL for getting an object from S3.
 
@@ -79,6 +105,31 @@ class S3Client:
                 ExpiresIn=expires_in,
             ),
         )
+
+    async def presigned_get_url_async(self, key: str, expires_in: int = 3600) -> str:
+        r"""Generate a presigned GET URL asynchronously.
+
+        Args:
+            key (str): The key of the object to get.
+            expires_in (int): The number of seconds the URL should be valid for.
+
+        Returns:
+            str: The presigned URL.
+
+        Raises:
+            S3Exception: If URL generation fails due to AWS or connectivity errors.
+        """
+        return await self._try_catch_async(
+            'presigned URL generation',
+            lambda: self._s3_client.generate_presigned_url(
+                'get_object',
+                Params={'Bucket': self._bucket_name, 'Key': key},
+                ExpiresIn=expires_in,
+            ),
+        )
+
+    async def _try_catch_async(self, operation: str, action: Callable[[], T]) -> T:
+        return await asyncio.to_thread(self._try_catch, operation, action)
 
     def _try_catch(self, operation: str, action: Callable[[], T]) -> T:
         r"""Try to execute the action and catch any exceptions.

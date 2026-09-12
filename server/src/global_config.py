@@ -73,6 +73,15 @@ class GlobalConfig:
             os.getenv('PRETRAIN_MODELS_PATH', 'server/pretrain_models')
         )
 
+        # AWS
+        self.aws_region_name = os.getenv('AWS_REGION', '')
+
+        # S3
+        self.published_media_s3_prefix = os.getenv(
+            'PUBLISHED_MEDIA_S3_PREFIX', 'local/published_media'
+        )
+        self.s3_bucket_name = os.getenv('S3_BUCKET_NAME', '')
+
         # Logging (default DEBUG shows all levels; set LOG_LEVEL=INFO to reduce noise)
         log_level = os.getenv('LOG_LEVEL', DEFAULT_LOG_LEVEL).upper()
         if log_level not in VALID_LOG_LEVELS:

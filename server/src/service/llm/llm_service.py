@@ -64,14 +64,16 @@ class LLMService:
         spec: ModelSpec,
         tools: Sequence[BaseTool],
         runtime_media_repository: RuntimeMediaRepository,
+        prompt_request_id: str,
     ) -> str:
         r"""Generate a response using a tool-augmented agent.
 
         Args:
             prompt: The prompt to generate a response from.
             spec: The model specification.
-            tools: Tools available to the agent for reasoning.
+            tools: Tools available to the agent for reasoning
             runtime_media_repository: The runtime media repository.
+            prompt_request_id: The prompt request id.
         """
         logging.info(
             'LLMService: Generating agent response for prompt: %s with %d tools',
@@ -88,6 +90,7 @@ class LLMService:
         )
         initial_state: MultimodalAgentState = {
             'media_ids': runtime_media_repository.get_media_ids(),
+            'published_media_urls': [],
             'messages': [HumanMessage(content=prompt)],
         }
         try:
@@ -96,6 +99,7 @@ class LLMService:
                 cast(Any, initial_state),
                 context=ToolRuntimeContext(
                     media_repository=runtime_media_repository,
+                    prompt_request_id=prompt_request_id,
                 ),
             )
             return result['messages'][-1].text

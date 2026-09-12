@@ -96,6 +96,7 @@ def test_generate_agent_response_returns_agent_output() -> None:
             _model_spec(),
             mock_tools,
             runtime_media_repository,
+            prompt_request_id='prompt-req-1',
         )
 
     assert result == 'agent reply'
@@ -110,9 +111,13 @@ def test_generate_agent_response_returns_agent_output() -> None:
     mock_agent.invoke.assert_called_once_with(
         {
             'media_ids': [],
+            'published_media_urls': [],
             'messages': [HumanMessage(content='hello')],
         },
-        context=ToolRuntimeContext(media_repository=runtime_media_repository),
+        context=ToolRuntimeContext(
+            media_repository=runtime_media_repository,
+            prompt_request_id='prompt-req-1',
+        ),
     )
 
 
@@ -148,14 +153,19 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
             _model_spec(),
             [],
             runtime_media_repository,
+            prompt_request_id='prompt-req-2',
         )
 
     mock_agent.invoke.assert_called_once_with(
         {
             'media_ids': ['image_0', 'image_1'],
+            'published_media_urls': [],
             'messages': [HumanMessage(content='segment the image')],
         },
-        context=ToolRuntimeContext(media_repository=runtime_media_repository),
+        context=ToolRuntimeContext(
+            media_repository=runtime_media_repository,
+            prompt_request_id='prompt-req-2',
+        ),
     )
 
 
@@ -186,6 +196,7 @@ def test_generate_agent_response_wraps_unexpected_errors() -> None:
                 _model_spec(),
                 [],
                 RuntimeMediaRepository(),
+                prompt_request_id='prompt-req-3',
             )
 
 

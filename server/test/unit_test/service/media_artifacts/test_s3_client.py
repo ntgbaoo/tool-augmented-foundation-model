@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -227,6 +228,39 @@ def test_presigned_get_url_raises_s3_exception_for_client_error(
         client.presigned_get_url('smoke-tests/demo.png')
 
     assert exc_info.value.__cause__ is error
+
+
+def test_upload_media_artifact_async_calls_put_object(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+    media = _image_media()
+
+    asyncio.run(client.upload_media_artifact_async(media, 'async/demo.png'))
+
+    mock_s3_client.put_object.assert_called_once_with(
+        Bucket=BUCKET_NAME,
+        Key='async/demo.png',
+        Body=b'png-bytes',
+        ContentType='image/png',
+    )
+
+
+def test_presigned_get_url_async_returns_generated_url(
+    s3_mocks: tuple[S3Client, MagicMock, MagicMock],
+) -> None:
+    client, mock_s3_client, _ = s3_mocks
+
+    url = asyncio.run(
+        client.presigned_get_url_async('async/object.png', expires_in=120),
+    )
+
+    assert url == 'https://example.com/presigned'
+    mock_s3_client.generate_presigned_url.assert_called_once_with(
+        'get_object',
+        Params={'Bucket': BUCKET_NAME, 'Key': 'async/object.png'},
+        ExpiresIn=120,
+    )
 
 
 def test_init_raises_s3_exception_when_boto3_client_fails() -> None:

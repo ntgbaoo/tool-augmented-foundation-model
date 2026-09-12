@@ -55,6 +55,7 @@ def _runtime(
     runtime = MagicMock(spec=ToolExecutionRuntime)
     runtime.context = ToolRuntimeContext(
         media_repository=media_repository or RuntimeMediaRepository(),
+        prompt_request_id='prompt-req-1',
     )
     runtime.tool_call_id = tool_call_id
     return runtime
@@ -117,13 +118,18 @@ def test_execute_returns_segmentation_command(sam_tool: ImageSegmentationTool) -
     )
     runtime = _runtime(media_repository)
     mock_model = sam_tool._model
-    mock_model.return_value = [_mock_segmentation_result()]
+    mock_model.return_value = [
+        _mock_segmentation_result(
+            scores=(0.5, 0.9),
+            boxes=((0, 0, 1, 1), (0, 0, 1, 1)),
+        )
+    ]
 
     with patch(
         'server.src.service.llm.tool.definitions.sam.get_device',
         return_value=torch.device('cpu'),
     ):
-        result = sam_tool.execute(runtime, image_id='image_0')
+        result = sam_tool.execute(runtime, image_id='image_0', top_k=1)
 
     assert isinstance(result, Command)
     assert result.update is not None
@@ -184,30 +190,53 @@ def test_execute_returns_no_segments_message_when_masks_missing(
         'server.src.service.llm.tool.definitions.sam.get_device',
         return_value=torch.device('cpu'),
     ):
-        result = sam_tool.execute(runtime, image_id='image_0', min_confidence=0.5)
+        result = sam_tool.execute(runtime, image_id='image_0')
 
     message = result.update['messages'][0]
-    assert 'No segments found with confidence >= 0.5' in message.content
+    assert 'No segments found.' in message.content
 
 
-def test_execute_returns_no_segments_message_when_confidence_too_low(
-    sam_tool: ImageSegmentationTool,
-) -> None:
+def test_execute_limits_segments_to_top_k(sam_tool: ImageSegmentationTool) -> None:
     media_repository = RuntimeMediaRepository()
     media_repository.add_media_artifact(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    sam_tool._model.return_value = [_mock_segmentation_result(scores=(0.1,))]
+    sam_tool._model.return_value = [
+        _mock_segmentation_result(
+            scores=(0.7, 0.9, 0.8),
+            boxes=((0, 0, 1, 1), (0, 0, 1, 1), (0, 0, 1, 1)),
+        )
+    ]
 
     with patch(
         'server.src.service.llm.tool.definitions.sam.get_device',
         return_value=torch.device('cpu'),
     ):
-        result = sam_tool.execute(runtime, image_id='image_0', min_confidence=0.5)
+        result = sam_tool.execute(runtime, image_id='image_0', top_k=2)
 
-    message = result.update['messages'][0]
-    assert 'No segments found with confidence >= 0.5' in message.content
+    assert len(result.update['media_ids']) == 2
+
+
+def test_execute_returns_no_segments_when_top_segment_index_is_zero(
+    sam_tool: ImageSegmentationTool,
+) -> None:
+    """Documents current behavior: `not keep.any()` treats index 0 as falsy."""
+    media_repository = RuntimeMediaRepository()
+    media_repository.add_media_artifact(
+        ImageMedia(content_type='image/png', data=TINY_PNG),
+    )
+    runtime = _runtime(media_repository)
+    sam_tool._model.return_value = [_mock_segmentation_result(scores=(0.9,))]
+
+    with patch(
+        'server.src.service.llm.tool.definitions.sam.get_device',
+        return_value=torch.device('cpu'),
+    ):
+        result = sam_tool.execute(runtime, image_id='image_0', top_k=1)
+
+    assert 'media_ids' not in result.update
+    assert 'No segments found.' in result.update['messages'][0].content
 
 
 def test_run_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
@@ -216,13 +245,18 @@ def test_run_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    sam_tool._model.return_value = [_mock_segmentation_result()]
+    sam_tool._model.return_value = [
+        _mock_segmentation_result(
+            scores=(0.5, 0.9),
+            boxes=((0, 0, 1, 1), (0, 0, 1, 1)),
+        )
+    ]
 
     with patch(
         'server.src.service.llm.tool.definitions.sam.get_device',
         return_value=torch.device('cpu'),
     ):
-        result = sam_tool._run(runtime, image_id='image_0')
+        result = sam_tool._run(runtime, image_id='image_0', top_k=1)
 
     assert isinstance(result, Command)
 
@@ -233,13 +267,18 @@ def test_aexecute_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    sam_tool._model.return_value = [_mock_segmentation_result()]
+    sam_tool._model.return_value = [
+        _mock_segmentation_result(
+            scores=(0.5, 0.9),
+            boxes=((0, 0, 1, 1), (0, 0, 1, 1)),
+        )
+    ]
 
     with patch(
         'server.src.service.llm.tool.definitions.sam.get_device',
         return_value=torch.device('cpu'),
     ):
-        result = asyncio.run(sam_tool.aexecute(runtime, image_id='image_0'))
+        result = asyncio.run(sam_tool.aexecute(runtime, image_id='image_0', top_k=1))
 
     assert isinstance(result, Command)
 
@@ -250,12 +289,17 @@ def test_arun_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    sam_tool._model.return_value = [_mock_segmentation_result()]
+    sam_tool._model.return_value = [
+        _mock_segmentation_result(
+            scores=(0.5, 0.9),
+            boxes=((0, 0, 1, 1), (0, 0, 1, 1)),
+        )
+    ]
 
     with patch(
         'server.src.service.llm.tool.definitions.sam.get_device',
         return_value=torch.device('cpu'),
     ):
-        result = asyncio.run(sam_tool._arun(runtime, image_id='image_0'))
+        result = asyncio.run(sam_tool._arun(runtime, image_id='image_0', top_k=1))
 
     assert isinstance(result, Command)

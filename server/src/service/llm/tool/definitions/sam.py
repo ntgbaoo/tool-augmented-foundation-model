@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, PrivateAttr
 from server.src.dto.request.media import ImageMedia, Media, MediaKind
 from server.src.service.llm.tool.definitions.base import (
     BaseToolDefinition,
+    RuntimeAwareToolInput,
     ToolExecutionRuntime,
 )
 from server.src.utils.torch_util import get_device
@@ -18,18 +19,27 @@ from ultralytics.models import FastSAM
 from ultralytics.utils.downloads import attempt_download_asset
 
 DEFAULT_FASTSAM_MODEL_ID = 'FastSAM-s.pt'
+MIN_CONFIDENT_SCORE = 0.5
 
 
-class ImageSegmentationToolInput(BaseModel):
+class ImageSegmentationToolInput(RuntimeAwareToolInput):
+    r"""Input schema for the image segmentation tool.
+
+    Args:
+        image_id (str): Runtime media ID of the image to segment.
+        top_k (Optional[int]): Maximum number of highest-confidence segments to
+            return (1–10, default 5).
+    """
+
     image_id: str = Field(
         description='The id of the image within global context to segment.',
         min_length=1,
     )
-    min_confidence: float = Field(
-        description='The confidence threshold to return the components.',
-        ge=0.0,
-        le=1.0,
-        default=0.5,
+    top_k: Optional[int] = Field(
+        description='The total number of segments with the highest confident score to return.',
+        default=5,
+        ge=1,
+        le=10,
     )
 
 
@@ -52,7 +62,15 @@ class ImageSegmentationToolOutput(BaseModel):
 
 
 class ImageSegmentationTool(BaseToolDefinition):
-    """Tool for segmenting images using SAM."""
+    r"""Segment an image from the runtime media repository into components.
+
+    Uses FastSAM on the image referenced by ``image_id``. Returns up to ``top_k``
+    highest-confidence segments. New segment cutouts are added to the runtime
+    media repository and returned as tool output.
+
+    Args:
+        pretrain_models_path (Path): Directory containing downloaded FastSAM weights.
+    """
 
     name: str = 'image_segmentation'
     description: str = """
@@ -103,7 +121,7 @@ class ImageSegmentationTool(BaseToolDefinition):
             device=device,
             retina_masks=True,
             imgsz=1024,
-            conf=input.min_confidence,
+            conf=MIN_CONFIDENT_SCORE,
             iou=0.9,
             verbose=False,
         )
@@ -115,16 +133,16 @@ class ImageSegmentationTool(BaseToolDefinition):
             boxes = segments.boxes.xyxy.cpu().numpy().astype(int)
             scores = segments.boxes.conf.cpu().numpy().astype(float)
 
-            keep = scores >= input.min_confidence
+            keep = np.argsort(scores)[::-1][: input.top_k]
         else:
-            keep = []
+            keep = np.empty(0, dtype=int)
 
         if len(keep) == 0 or not keep.any():
             return Command(
                 update={
                     'messages': [
                         ToolMessage(
-                            content=f'No segments found with confidence >= {input.min_confidence}.',
+                            content=f'No segments found.',
                             tool_call_id=runtime.tool_call_id,
                         )
                     ],
@@ -139,7 +157,7 @@ class ImageSegmentationTool(BaseToolDefinition):
         results = []
         new_media_ids = []
         response = f"""
-        Image segmented successfully. There are {len(masks)} segments with confidence >= {input.min_confidence}.
+        Image segmented successfully. There are {len(masks)} segments returned.
 
         The segments are:
         """

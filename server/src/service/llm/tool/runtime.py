@@ -16,16 +16,20 @@ class ToolRuntimeContext(BaseModel):
 
     Attributes:
         media_repository: The media repository.
+        prompt_request_id: Id of the request being executed
     """
 
     media_repository: RuntimeMediaRepository
+    prompt_request_id: str
 
 
 class MultimodalAgentState(AgentState):
     r"""Multimodal agent state.
 
     Attributes:
-        image_ids: The list of image ids.
+        media_ids: Runtime media IDs accumulated across tool calls.
+        published_media_urls: Presigned display URLs from publish_media_for_display.
     """
 
     media_ids: Annotated[list[str], operator.add]
+    published_media_urls: Annotated[list[str], operator.add]

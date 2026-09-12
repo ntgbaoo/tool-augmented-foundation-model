@@ -21,6 +21,10 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
     prompt_request_model = prompt_repository.get_prompt_request(prompt_request_id)
     media_request_models = media_repository.get_media(prompt_request_id)
 
+    logging.info(
+        f'process_prompt_request: Retrieved {len(media_request_models)} media files for request {prompt_request_model.prompt_request_id}'
+    )
+
     runtime_media_repository = RuntimeMediaRepository.from_media_models(
         media_request_models
     )
@@ -41,6 +45,7 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
         spec=agent_runtime_config.model_spec,
         tools=tools,
         runtime_media_repository=runtime_media_repository,
+        prompt_request_id=prompt_request_id,
     )
 
     prompt_response_model = prompt_repository.save_prompt_response(

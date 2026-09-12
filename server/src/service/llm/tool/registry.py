@@ -1,19 +1,46 @@
 from pathlib import Path
 from typing import List
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict
+from server.src.global_config import GlobalConfig
 from server.src.service.llm.tool.definitions.base import BaseToolDefinition
+from server.src.service.llm.tool.definitions.publish_media import (
+    PublishMediaForDisplayTool,
+)
 from server.src.service.llm.tool.definitions.sam import (
     ImageSegmentationTool,
 )
+from server.src.service.media_artifacts.s3 import S3Client
 
 
 class ToolRegistry(BaseModel):
-    """Registry for tools."""
+    r"""Registry of LangChain tools available to the multimodal agent.
 
-    pretrain_models_path: Path = Field(
-        description='The path to the pretrain models.',
-    )
+    Constructs tool instances with shared infrastructure dependencies such as
+    model weight paths, S3 access, and global configuration.
+
+    Args:
+        pretrain_models_path (Path): Directory for downloaded expert model weights.
+        s3_client (S3Client): S3 client for tools that publish media artifacts.
+        global_config (GlobalConfig): Application configuration for tool setup.
+    """
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    pretrain_models_path: Path
+    s3_client: S3Client
+    global_config: GlobalConfig
 
     def get_tools(self) -> List[BaseToolDefinition]:
-        return [ImageSegmentationTool(pretrain_models_path=self.pretrain_models_path)]
+        r"""Return configured tool instances for agent invocation.
+
+        Returns:
+            List[BaseToolDefinition]: Segmentation and media publishing tools.
+        """
+        return [
+            ImageSegmentationTool(pretrain_models_path=self.pretrain_models_path),
+            PublishMediaForDisplayTool(
+                s3_client=self.s3_client,
+                published_media_s3_prefix=self.global_config.published_media_s3_prefix,
+            ),
+        ]

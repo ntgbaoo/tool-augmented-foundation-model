@@ -37,6 +37,8 @@ def test_multimodal_prompt_includes_media_ids() -> None:
     assert '- csv_1' in prompt
     assert '<available_media>' in prompt
     assert '<media_usage>' in prompt
+    assert 'publish_media_for_display' in prompt
+    assert '[descriptive label](https://published-url.example)' in prompt
 
 
 def test_multimodal_prompt_shows_none_when_no_media() -> None:
@@ -46,7 +48,10 @@ def test_multimodal_prompt_shows_none_when_no_media() -> None:
 
 
 def test_tool_runtime_context_is_frozen() -> None:
-    context = ToolRuntimeContext(media_repository=RuntimeMediaRepository())
+    context = ToolRuntimeContext(
+        media_repository=RuntimeMediaRepository(),
+        prompt_request_id='prompt-req-1',
+    )
 
     with pytest.raises(ValidationError, match='frozen'):
         context.media_repository = RuntimeMediaRepository()
