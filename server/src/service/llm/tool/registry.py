@@ -3,6 +3,7 @@ from typing import List
 
 from pydantic import BaseModel, ConfigDict
 from server.src.global_config import GlobalConfig
+from server.src.service.llm.tool.definitions.audio_to_text import AudioToTextTool
 from server.src.service.llm.tool.definitions.base import BaseToolDefinition
 from server.src.service.llm.tool.definitions.publish_media import (
     PublishMediaForDisplayTool,
@@ -35,7 +36,8 @@ class ToolRegistry(BaseModel):
         r"""Return configured tool instances for agent invocation.
 
         Returns:
-            List[BaseToolDefinition]: Segmentation and media publishing tools.
+            List[BaseToolDefinition]: Segmentation, audio transcription, and media
+                publishing tools.
         """
         return [
             ImageSegmentationTool(pretrain_models_path=self.pretrain_models_path),
@@ -43,4 +45,5 @@ class ToolRegistry(BaseModel):
                 s3_client=self.s3_client,
                 published_media_s3_prefix=self.global_config.published_media_s3_prefix,
             ),
+            AudioToTextTool(pretrain_models_path=self.pretrain_models_path),
         ]

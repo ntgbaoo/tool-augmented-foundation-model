@@ -60,6 +60,21 @@ class RuntimeMediaRepository(BaseModel):
         """
         return list(self.repository.keys())
 
+    def get_media_ids_by_kind(self, kind: MediaKind) -> List[str]:
+        r"""Get runtime media ids filtered by media kind.
+
+        Args:
+            kind (MediaKind): The media kind to filter by (e.g. ``MediaKind.AUDIO``).
+
+        Returns:
+            List[str]: Media ids whose artifacts match ``kind``.
+        """
+        ids_list = []
+        for id, media in self.repository.items():
+            if media.kind == kind:
+                ids_list.append(id)
+        return ids_list
+
     @classmethod
     def from_media_models(
         cls, media_models: List[MediaModel]

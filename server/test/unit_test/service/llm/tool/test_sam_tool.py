@@ -38,7 +38,9 @@ def pretrain_models_path(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def sam_tool(pretrain_models_path: Path) -> ImageSegmentationTool:
-    weights_path = pretrain_models_path / DEFAULT_FASTSAM_MODEL_ID
+    weights_path = (
+        pretrain_models_path / 'image_segmentation' / DEFAULT_FASTSAM_MODEL_ID
+    )
     with patch(
         'server.src.service.llm.tool.definitions.sam.FastSAM',
         return_value=MagicMock(),
@@ -95,7 +97,9 @@ def _mock_segmentation_result(
 
 def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
     pretrain_models_path = tmp_path / 'pretrain_models'
-    weights_path = pretrain_models_path / DEFAULT_FASTSAM_MODEL_ID
+    weights_path = (
+        pretrain_models_path / 'image_segmentation' / DEFAULT_FASTSAM_MODEL_ID
+    )
 
     with (
         patch(
