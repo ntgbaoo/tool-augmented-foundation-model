@@ -227,3 +227,6 @@ __marimo__/
 
 # Pretrain models
 pretrain_models/
+
+# Testing artifacts
+artifacts/

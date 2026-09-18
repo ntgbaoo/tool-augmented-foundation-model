@@ -1,4 +1,4 @@
-.PHONY: infra server worker scheduler flower test
+.PHONY: infra server worker scheduler flower test artifacts
 
 infra:
 	docker compose up -d db redis pgadmin
@@ -17,3 +17,6 @@ flower:
 
 test:
 	uv run pytest server/test -q
+
+artifacts:
+	uv run python scripts/generate_test_artifacts.py
