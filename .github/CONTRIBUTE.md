@@ -158,6 +158,54 @@ open htmlcov/index.html
 
 Integration tests for the health endpoint live in `server/test/integration_test/test_health_endpoint.py`.
 
+### Generate test media artifacts
+
+For manual testing of multimodal tools (`audio_to_text`, `image_segmentation`, and future CSV tools), generate sample media locally. The `artifacts/` directory is **gitignored** — do not commit generated payloads (especially large base64 JSON files).
+
+Generate all default fixtures and a Postman-ready `/prompt` body:
+
+```bash
+make artifacts
+# or: uv run python scripts/generate_test_artifacts.py
+```
+
+This writes to `artifacts/test-media/`:
+
+| File                   | Purpose                                     |
+| ---------------------- | ------------------------------------------- |
+| `test-speech.wav`      | Sample audio for speech-to-text             |
+| `test-image.png`       | Sample image for segmentation               |
+| `test-data.csv`        | Sample tabular data                         |
+| `postman_payload.json` | Full request body with base64-encoded media |
+
+On macOS, speech audio uses built-in `say` + `afconvert`. On other platforms, a short synthetic WAV is generated instead.
+
+Custom output directory or prompt:
+
+```bash
+uv run python scripts/generate_test_artifacts.py \
+  --output artifacts/test-media \
+  --prompt "Transcribe the audio and describe the image"
+```
+
+Encode media for `POST /prompt`:
+
+```bash
+# Entire folder (writes postman_payload.json inside the folder)
+uv run python scripts/encode_media.py artifacts/test-media --prompt "Transcribe this audio"
+
+# Single audio file only
+uv run python scripts/encode_audio.py artifacts/test-media/test-speech.wav --json
+```
+
+Use `postman_payload.json` (or the `--json` output) as the request body in Postman or curl against `POST /prompt` while `make server` and `make worker` are running.
+
+**Notes:**
+
+- `encode_media.py` expects a **directory**, not a single file path.
+- For mp3/m4a/webm, install ffmpeg locally (`brew install ffmpeg`) if `librosa` cannot decode the format.
+- Expert model weights (Whisper, FastSAM) download automatically on first tool use into `server/pretrain_models/` (also gitignored).
+
 ### Pre-commit hooks
 
 Install hooks once after cloning:

@@ -86,3 +86,29 @@ def test_from_media_models_builds_audio_repository() -> None:
     assert isinstance(media, AudioMedia)
     assert media.content_type == 'audio/mpeg'
     assert media.data == b'mp3-bytes'
+
+
+def test_get_media_ids_by_kind_returns_matching_ids() -> None:
+    repository = RuntimeMediaRepository()
+    repository.add_media_artifact(
+        ImageMedia(content_type='image/png', data=b'png-bytes'),
+    )
+    repository.add_media_artifact(
+        AudioMedia(content_type='audio/mpeg', data=b'mp3-bytes'),
+    )
+    repository.add_media_artifact(
+        CsvMedia(content_type='text/csv', data=b'name,value\na,1'),
+    )
+
+    assert repository.get_media_ids_by_kind(MediaKind.IMAGE) == ['image_0']
+    assert repository.get_media_ids_by_kind(MediaKind.AUDIO) == ['audio_1']
+    assert repository.get_media_ids_by_kind(MediaKind.CSV) == ['csv_2']
+
+
+def test_get_media_ids_by_kind_returns_empty_when_no_match() -> None:
+    repository = RuntimeMediaRepository()
+    repository.add_media_artifact(
+        ImageMedia(content_type='image/png', data=b'png-bytes'),
+    )
+
+    assert repository.get_media_ids_by_kind(MediaKind.AUDIO) == []

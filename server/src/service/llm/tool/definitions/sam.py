@@ -87,7 +87,7 @@ class ImageSegmentationTool(BaseToolDefinition):
 
     def model_post_init(self, __context: Any) -> None:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
-        weights_path = self.pretrain_models_path / DEFAULT_FASTSAM_MODEL_ID
+        weights_path = self.pretrain_models_path / self.name / DEFAULT_FASTSAM_MODEL_ID
         self._weights_path = weights_path
         if not weights_path.exists():
             attempt_download_asset(weights_path.resolve())
@@ -104,13 +104,13 @@ class ImageSegmentationTool(BaseToolDefinition):
         if media is None:
             raise ToolException(
                 f'Image with id {input.image_id} not found in media repository.'
-                f'Please select an images from this list: {media_repository.get_media_ids()}'
+                f'Please select an image from this list: {media_repository.get_media_ids_by_kind(MediaKind.IMAGE)}'
             )
 
         if media.kind != MediaKind.IMAGE:
             raise ToolException(
                 f'Media with id {input.image_id} is not an image.'
-                f'Please select an image from this list: {media_repository.get_media_ids()}'
+                f'Please select an image from this list: {media_repository.get_media_ids_by_kind(MediaKind.IMAGE)}'
             )
 
         # 2. Segment the image

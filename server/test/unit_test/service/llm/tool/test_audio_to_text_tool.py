@@ -1,0 +1,249 @@
+import asyncio
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import numpy as np
+import pytest
+import torch
+from langchain_core.tools import ToolException
+from langgraph.types import Command
+from pydantic import ValidationError
+from server.src.dto.request.media import AudioMedia, ImageMedia
+from server.src.service.llm.tool.definitions.audio_to_text import (
+    DEFAULT_AUDIO_TO_TEXT_MODEL_ID,
+    AudioToTextTool,
+    AudioToTextToolOutput,
+)
+from server.src.service.llm.tool.definitions.base import ToolExecutionRuntime
+from server.src.service.llm.tool.runtime import ToolRuntimeContext
+from server.src.service.media_artifacts.runtime_media_repository import (
+    RuntimeMediaRepository,
+)
+
+
+def _model_dir(pretrain_models_path: Path) -> Path:
+    return (
+        pretrain_models_path
+        / 'audio_to_text'
+        / DEFAULT_AUDIO_TO_TEXT_MODEL_ID.replace('/', '--')
+    )
+
+
+@pytest.fixture
+def pretrain_models_path(tmp_path: Path) -> Path:
+    models_dir = tmp_path / 'pretrain_models'
+    model_dir = _model_dir(models_dir)
+    model_dir.mkdir(parents=True)
+    (model_dir / 'config.json').write_text('{}')
+    return models_dir
+
+
+@pytest.fixture
+def audio_tool(pretrain_models_path: Path) -> AudioToTextTool:
+    mock_processor = MagicMock()
+    mock_model = MagicMock()
+    mock_model.to.return_value = mock_model
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AutoProcessor'
+        ) as mock_processor_cls,
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AutoModelForSpeechSeq2Seq'
+        ) as mock_model_cls,
+    ):
+        mock_processor_cls.from_pretrained.return_value = mock_processor
+        mock_model_cls.from_pretrained.return_value = mock_model
+        tool = AudioToTextTool(pretrain_models_path=pretrain_models_path)
+    mock_processor_cls.from_pretrained.assert_called_once_with(
+        str(_model_dir(pretrain_models_path))
+    )
+    mock_model_cls.from_pretrained.assert_called_once_with(
+        str(_model_dir(pretrain_models_path))
+    )
+    return tool
+
+
+def _runtime(
+    media_repository: RuntimeMediaRepository | None = None,
+    tool_call_id: str = 'call_1',
+) -> ToolExecutionRuntime:
+    runtime = MagicMock(spec=ToolExecutionRuntime)
+    runtime.context = ToolRuntimeContext(
+        media_repository=media_repository or RuntimeMediaRepository(),
+        prompt_request_id='prompt-req-1',
+    )
+    runtime.tool_call_id = tool_call_id
+    return runtime
+
+
+def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
+    pretrain_models_path = tmp_path / 'pretrain_models'
+    model_dir = _model_dir(pretrain_models_path)
+    mock_processor = MagicMock()
+    mock_model = MagicMock()
+    mock_model.to.return_value = mock_model
+
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.snapshot_download',
+        ) as mock_download,
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AutoProcessor'
+        ) as mock_processor_cls,
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AutoModelForSpeechSeq2Seq'
+        ) as mock_model_cls,
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.get_device',
+            return_value=torch.device('cpu'),
+        ),
+    ):
+        mock_processor_cls.from_pretrained.return_value = mock_processor
+        mock_model_cls.from_pretrained.return_value = mock_model
+        AudioToTextTool(pretrain_models_path=pretrain_models_path)
+
+    mock_download.assert_called_once_with(
+        repo_id=DEFAULT_AUDIO_TO_TEXT_MODEL_ID,
+        local_dir=str(model_dir),
+    )
+
+
+def test_execute_returns_transcription_command(
+    audio_tool: AudioToTextTool,
+) -> None:
+    media_repository = RuntimeMediaRepository()
+    media_repository.add_media_artifact(
+        AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
+    )
+    runtime = _runtime(media_repository)
+    waveform = np.array([0.0, 0.1, 0.2], dtype=np.float32)
+    mock_inputs = MagicMock()
+    audio_tool._processor.return_value.to.return_value = mock_inputs
+    audio_tool._model.generate.return_value = torch.tensor([[1, 2, 3]])
+    audio_tool._processor.batch_decode.return_value = ['hello world']
+
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
+            return_value=(waveform, 16000),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.get_device',
+            return_value=torch.device('cpu'),
+        ),
+    ):
+        result = audio_tool.execute(runtime, audio_id='audio_0')
+
+    assert isinstance(result, Command)
+    assert result.update is not None
+    message = result.update['messages'][0]
+    assert message.content == 'hello world'
+    assert message.tool_call_id == 'call_1'
+    assert isinstance(message.artifact, AudioToTextToolOutput)
+    assert message.artifact.text == 'hello world'
+    audio_tool._model.generate.assert_called_once_with(**mock_inputs)
+
+
+def test_execute_rejects_invalid_input(audio_tool: AudioToTextTool) -> None:
+    runtime = _runtime()
+
+    with pytest.raises(ValidationError):
+        audio_tool.execute(runtime, audio_id='')
+
+
+def test_execute_raises_when_media_not_found(
+    audio_tool: AudioToTextTool,
+) -> None:
+    runtime = _runtime(RuntimeMediaRepository())
+
+    with pytest.raises(ToolException, match='Audi with id missing not found'):
+        audio_tool.execute(runtime, audio_id='missing')
+
+
+def test_execute_raises_when_media_is_not_audio(
+    audio_tool: AudioToTextTool,
+) -> None:
+    media_repository = RuntimeMediaRepository()
+    media_repository.add_media_artifact(
+        ImageMedia(content_type='image/png', data=b'png-bytes'),
+    )
+    runtime = _runtime(media_repository)
+
+    with pytest.raises(ToolException, match='is not an audio'):
+        audio_tool.execute(runtime, audio_id='image_0')
+
+
+def test_execute_raises_when_transcription_is_empty(
+    audio_tool: AudioToTextTool,
+) -> None:
+    media_repository = RuntimeMediaRepository()
+    media_repository.add_media_artifact(
+        AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
+    )
+    runtime = _runtime(media_repository)
+    audio_tool._processor.return_value.to.return_value = MagicMock()
+    audio_tool._model.generate.return_value = torch.tensor([[1]])
+    audio_tool._processor.batch_decode.return_value = ['']
+
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
+            return_value=(np.array([0.0]), 16000),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.get_device',
+            return_value=torch.device('cpu'),
+        ),
+        pytest.raises(ToolException, match='Fail to translate audio to text'),
+    ):
+        audio_tool.execute(runtime, audio_id='audio_0')
+
+
+def test_run_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
+    media_repository = RuntimeMediaRepository()
+    media_repository.add_media_artifact(
+        AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
+    )
+    runtime = _runtime(media_repository)
+    audio_tool._processor.return_value.to.return_value = MagicMock()
+    audio_tool._model.generate.return_value = torch.tensor([[1]])
+    audio_tool._processor.batch_decode.return_value = ['hello']
+
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
+            return_value=(np.array([0.0]), 16000),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.get_device',
+            return_value=torch.device('cpu'),
+        ),
+    ):
+        result = audio_tool._run(runtime, audio_id='audio_0')
+
+    assert isinstance(result, Command)
+
+
+def test_aexecute_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
+    media_repository = RuntimeMediaRepository()
+    media_repository.add_media_artifact(
+        AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
+    )
+    runtime = _runtime(media_repository)
+    audio_tool._processor.return_value.to.return_value = MagicMock()
+    audio_tool._model.generate.return_value = torch.tensor([[1]])
+    audio_tool._processor.batch_decode.return_value = ['hello']
+
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
+            return_value=(np.array([0.0]), 16000),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.get_device',
+            return_value=torch.device('cpu'),
+        ),
+    ):
+        result = asyncio.run(audio_tool.aexecute(runtime, audio_id='audio_0'))
+
+    assert isinstance(result, Command)
