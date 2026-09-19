@@ -1,4 +1,5 @@
 import io
+import logging
 from pathlib import Path
 from typing import Any, List, Optional, Type
 
@@ -94,6 +95,7 @@ class ImageSegmentationTool(BaseToolDefinition):
         self._model = FastSAM(str(weights_path))
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
+        logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
         # 1. Input validation
         media_repository = runtime.context.media_repository
         input = ImageSegmentationToolInput.model_validate(kwargs)
@@ -102,17 +104,27 @@ class ImageSegmentationTool(BaseToolDefinition):
         media: Media | None = media_repository.get_media_artifact(input.image_id)
 
         if media is None:
+            logging.warning(
+                f'Caller provided image id {input.image_id} but it was not found '
+                'in media repository.'
+            )
             raise ToolException(
                 f'Image with id {input.image_id} not found in media repository.'
                 f'Please select an image from this list: {media_repository.get_media_ids_by_kind(MediaKind.IMAGE)}'
             )
 
         if media.kind != MediaKind.IMAGE:
+            logging.warning(
+                f'Caller provided image id {input.image_id} but it is not an image.'
+            )
             raise ToolException(
                 f'Media with id {input.image_id} is not an image.'
                 f'Please select an image from this list: {media_repository.get_media_ids_by_kind(MediaKind.IMAGE)}'
             )
 
+        logging.info(
+            f'Starting segmentation for image id {input.image_id} with top_k={input.top_k}.'
+        )
         # 2. Segment the image
         image = Image.open(io.BytesIO(media.data)).convert('RGB')
         image_array = np.array(image)
@@ -138,6 +150,7 @@ class ImageSegmentationTool(BaseToolDefinition):
             keep = np.empty(0, dtype=int)
 
         if len(keep) == 0 or not keep.any():
+            logging.warning(f'No segments found for image id {input.image_id}.')
             return Command(
                 update={
                     'messages': [

@@ -1,4 +1,5 @@
 import io
+import logging
 from pathlib import Path
 from typing import Any, List, Type
 
@@ -125,6 +126,7 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         self._model.to(device)
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
+        logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
         media_repository = runtime.context.media_repository
         input = ClIPViTClassifyImageByLabelInput.model_validate(kwargs)
         input.candidate_labels.append('others')
@@ -133,17 +135,28 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         media: Media | None = media_repository.get_media_artifact(input.image_id)
 
         if media is None:
+            logging.warning(
+                f'Caller provided image id {input.image_id} but it was not found '
+                'in media repository.'
+            )
             raise ToolException(
                 f'Image with id {input.image_id} not found in media repository.'
                 f'Please select an image from this list: {media_repository.get_media_ids_by_kind(MediaKind.IMAGE)}'
             )
 
         if media.kind != MediaKind.IMAGE:
+            logging.warning(
+                f'Caller provided image id {input.image_id} but it is not an image.'
+            )
             raise ToolException(
                 f'Media with id {input.image_id} is not an image.'
                 f'Please select an image from this list: {media_repository.get_media_ids_by_kind(MediaKind.IMAGE)}'
             )
 
+        logging.info(
+            f'Starting CLIP classification for image id {input.image_id} '
+            f'with labels {input.candidate_labels}.'
+        )
         image = Image.open(io.BytesIO(media.data)).convert('RGB')
 
         inputs = self._processor(
