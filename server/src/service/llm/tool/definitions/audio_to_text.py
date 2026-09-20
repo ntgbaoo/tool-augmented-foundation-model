@@ -97,6 +97,7 @@ class AudioToTextTool(BaseToolDefinition):
         self._model = AutoModelForSpeechSeq2Seq.from_pretrained(str(model_dir)).to(
             device
         )
+        self._model.eval()
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
@@ -106,7 +107,8 @@ class AudioToTextTool(BaseToolDefinition):
         media = media_repository.get_media_artifact(input.audio_id)
         if media is None:
             logging.warning(
-                f'Caller provided audio id {input.audio_id} but it was not found in media repository.'
+                f'{self.__class__.__name__} Caller provided audio id {input.audio_id} '
+                'but it was not found in media repository.'
             )
             raise ToolException(
                 f'Audi with id {input.audio_id} not found in media repository.'
@@ -115,14 +117,17 @@ class AudioToTextTool(BaseToolDefinition):
 
         if media.kind != MediaKind.AUDIO:
             logging.warning(
-                f'Caller provided audio id {input.audio_id} but it is not an audio.'
+                f'{self.__class__.__name__} Caller provided audio id {input.audio_id} '
+                'but it is not an audio.'
             )
             raise ToolException(
                 f'Media with id {input.audio_id} is not an audio.'
                 f'Please select an audio from this list: {media_repository.get_media_ids_by_kind(MediaKind.AUDIO)}'
             )
 
-        logging.info(f'Starting processing audio id {input.audio_id}.')
+        logging.info(
+            f'{self.__class__.__name__} Starting processing audio id {input.audio_id}.'
+        )
         audio, _ = librosa.load(io.BytesIO(media.data), sr=16000, mono=True)
         inputs = self._processor(audio, sampling_rate=16000, return_tensors='pt').to(
             get_device()
@@ -133,7 +138,8 @@ class AudioToTextTool(BaseToolDefinition):
 
         if text is None or len(text) == 0:
             logging.error(
-                f'Fail to translate audio id {input.audio_id} to text. Returned text is None or empty.'
+                f'{self.__class__.__name__} Fail to translate audio id {input.audio_id} '
+                'to text. Returned text is None or empty.'
             )
             raise ToolException('Fail to translate audio to text. Please try again.')
 

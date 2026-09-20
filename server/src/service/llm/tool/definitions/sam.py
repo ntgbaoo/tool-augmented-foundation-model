@@ -105,8 +105,8 @@ class ImageSegmentationTool(BaseToolDefinition):
 
         if media is None:
             logging.warning(
-                f'Caller provided image id {input.image_id} but it was not found '
-                'in media repository.'
+                f'{self.__class__.__name__} Caller provided image id {input.image_id} '
+                'but it was not found in media repository.'
             )
             raise ToolException(
                 f'Image with id {input.image_id} not found in media repository.'
@@ -115,7 +115,8 @@ class ImageSegmentationTool(BaseToolDefinition):
 
         if media.kind != MediaKind.IMAGE:
             logging.warning(
-                f'Caller provided image id {input.image_id} but it is not an image.'
+                f'{self.__class__.__name__} Caller provided image id {input.image_id} '
+                'but it is not an image.'
             )
             raise ToolException(
                 f'Media with id {input.image_id} is not an image.'
@@ -123,7 +124,8 @@ class ImageSegmentationTool(BaseToolDefinition):
             )
 
         logging.info(
-            f'Starting segmentation for image id {input.image_id} with top_k={input.top_k}.'
+            f'{self.__class__.__name__} Starting segmentation for image id '
+            f'{input.image_id} with top_k={input.top_k}.'
         )
         # 2. Segment the image
         image = Image.open(io.BytesIO(media.data)).convert('RGB')
@@ -150,7 +152,9 @@ class ImageSegmentationTool(BaseToolDefinition):
             keep = np.empty(0, dtype=int)
 
         if len(keep) == 0 or not keep.any():
-            logging.warning(f'No segments found for image id {input.image_id}.')
+            logging.warning(
+                f'{self.__class__.__name__} No segments found for image id {input.image_id}.'
+            )
             return Command(
                 update={
                     'messages': [

@@ -5,6 +5,9 @@ from pydantic import BaseModel, ConfigDict
 from server.src.global_config import GlobalConfig
 from server.src.service.llm.tool.definitions.audio_to_text import AudioToTextTool
 from server.src.service.llm.tool.definitions.base import BaseToolDefinition
+from server.src.service.llm.tool.definitions.classify_image import (
+    EfficientNetImageClassificationTool,
+)
 from server.src.service.llm.tool.definitions.classify_image_by_label import (
     ClIPViTClassifyImageByLabelTool,
 )
@@ -50,6 +53,9 @@ class ToolRegistry(BaseModel):
             ),
             AudioToTextTool(pretrain_models_path=self.pretrain_models_path),
             ClIPViTClassifyImageByLabelTool(
+                pretrain_models_path=self.pretrain_models_path
+            ),
+            EfficientNetImageClassificationTool(
                 pretrain_models_path=self.pretrain_models_path
             ),
         ]

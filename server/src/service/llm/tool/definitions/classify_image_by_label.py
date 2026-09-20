@@ -54,6 +54,8 @@ class ClIPViTClassifyImageByLabelOutput(BaseModel):
     Args:
         predicted_label (str): Best-matching label for the image, including
             ``others`` when none of the supplied options fit well.
+        confidence (float): Softmax probability CLIP assigned to ``predicted_label``
+            over ``candidate_labels`` plus the tool-added ``others`` label (0.0–1.0).
     """
 
     predicted_label: str = Field(
@@ -62,6 +64,15 @@ class ClIPViTClassifyImageByLabelOutput(BaseModel):
             'fallback label "others".'
         ),
         min_length=1,
+    )
+    confidence: float = Field(
+        description=(
+            'CLIP softmax score for predicted_label among all scored labels '
+            '(user candidate_labels plus "others"). Higher values mean a stronger '
+            'relative match; low scores may indicate ambiguity or that "others" fits best.'
+        ),
+        ge=0.0,
+        le=1.0,
     )
 
 
@@ -124,6 +135,7 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         self._processor = CLIPProcessor.from_pretrained(str(model_dir))
         self._model = CLIPModel.from_pretrained(str(model_dir))
         self._model.to(device)
+        self._model.eval()
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
@@ -136,8 +148,8 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
 
         if media is None:
             logging.warning(
-                f'Caller provided image id {input.image_id} but it was not found '
-                'in media repository.'
+                f'{self.__class__.__name__} Caller provided image id {input.image_id} '
+                'but it was not found in media repository.'
             )
             raise ToolException(
                 f'Image with id {input.image_id} not found in media repository.'
@@ -146,7 +158,8 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
 
         if media.kind != MediaKind.IMAGE:
             logging.warning(
-                f'Caller provided image id {input.image_id} but it is not an image.'
+                f'{self.__class__.__name__} Caller provided image id {input.image_id} '
+                'but it is not an image.'
             )
             raise ToolException(
                 f'Media with id {input.image_id} is not an image.'
@@ -154,8 +167,8 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
             )
 
         logging.info(
-            f'Starting CLIP classification for image id {input.image_id} '
-            f'with labels {input.candidate_labels}.'
+            f'{self.__class__.__name__} Starting CLIP classification for image id '
+            f'{input.image_id} with labels {input.candidate_labels}.'
         )
         image = Image.open(io.BytesIO(media.data)).convert('RGB')
 
@@ -182,7 +195,8 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
                         content=response,
                         tool_call_id=runtime.tool_call_id,
                         artifact=ClIPViTClassifyImageByLabelOutput(
-                            predicted_label=prediction
+                            predicted_label=prediction,
+                            confidence=probs[best_idx].item(),
                         ),
                     )
                 ],
