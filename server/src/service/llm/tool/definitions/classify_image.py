@@ -96,7 +96,6 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
 
     _image_processor: Any = PrivateAttr(default=None)
     _model: Any = PrivateAttr(default=None)
-    _id2label: dict[int, str] = PrivateAttr(default_factory=dict)
 
     def model_post_init(self, __context: Any) -> None:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
