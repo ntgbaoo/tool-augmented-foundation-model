@@ -155,7 +155,7 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
         score, index = scores[0].item(), indices[0].item()
 
         id_to_human_readable_label_mapping = self._model.config.id2label
-        predicted_label = id_to_human_readable_label_mapping[str(index)]
+        predicted_label = id_to_human_readable_label_mapping[index]
 
         response = f"""
             Image {input.image_id} is predicted to be {predicted_label} with confidence {score}

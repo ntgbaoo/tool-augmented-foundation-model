@@ -50,7 +50,7 @@ def classify_image_tool(
     mock_processor = MagicMock()
     mock_model = MagicMock()
     mock_model.to.return_value = mock_model
-    mock_model.config.id2label = {'281': 'tabby, tabby cat'}
+    mock_model.config.id2label = {281: 'tabby, tabby cat'}
     with (
         patch(
             'server.src.service.llm.tool.definitions.classify_image.AutoImageProcessor',
@@ -163,7 +163,7 @@ def test_execute_returns_classification_command(
     classify_image_tool._image_processor.assert_called_once()
 
 
-def test_execute_resolves_id2label_with_string_keys(
+def test_execute_resolves_id2label_with_int_keys(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
@@ -171,7 +171,7 @@ def test_execute_resolves_id2label_with_string_keys(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    classify_image_tool._model.config.id2label = {'42': 'golden retriever'}
+    classify_image_tool._model.config.id2label = {42: 'golden retriever'}
     classify_image_tool._image_processor.return_value.to.return_value = MagicMock()
     classify_image_tool._model.return_value = _mock_logits(1000, 42)
 
