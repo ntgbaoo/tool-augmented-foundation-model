@@ -1,9 +1,16 @@
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from langgraph.prebuilt.tool_node import _get_all_injected_args
 from server.src.global_config import GlobalConfig
 from server.src.service.llm.tool.definitions.audio_to_text import AudioToTextTool
+from server.src.service.llm.tool.definitions.classify_image import (
+    EfficientNetImageClassificationTool,
+)
+from server.src.service.llm.tool.definitions.classify_image_by_label import (
+    ClIPViTClassifyImageByLabelTool,
+)
 from server.src.service.llm.tool.definitions.publish_media import (
     PublishMediaForDisplayTool,
 )
@@ -20,38 +27,128 @@ def _tool_registry(models_path: Path) -> ToolRegistry:
     )
 
 
-def test_get_tools_returns_configured_tools(tmp_path: Path) -> None:
-    models_path = tmp_path / 'pretrain_models'
-    model_dir = models_path / 'audio_to_text' / 'openai--whisper-tiny'
-    model_dir.mkdir(parents=True)
-    (model_dir / 'config.json').write_text('{}')
-    sam_weights = models_path / 'image_segmentation' / 'FastSAM-s.pt'
-    sam_weights.parent.mkdir(parents=True)
-    sam_weights.write_bytes(b'fake-weights')
+def _clip_model_dir(models_path: Path) -> Path:
+    clip_dir = models_path / 'classify_image_by_label' / 'openai--clip-vit-base-patch32'
+    clip_dir.mkdir(parents=True, exist_ok=True)
+    (clip_dir / 'config.json').write_text('{}')
+    return clip_dir
 
-    with (
+
+def _efficientnet_model_dir(models_path: Path) -> Path:
+    model_dir = models_path / 'classify_image' / 'google--efficientnet-b0'
+    model_dir.mkdir(parents=True, exist_ok=True)
+    (model_dir / 'config.json').write_text('{}')
+    return model_dir
+
+
+def _enter_registry_tool_mocks(stack: ExitStack) -> tuple[MagicMock, ...]:
+    stack.enter_context(
         patch(
             'server.src.service.llm.tool.definitions.sam.FastSAM',
             return_value=MagicMock(),
         ),
+    )
+    stack.enter_context(
         patch('server.src.service.llm.tool.definitions.sam.attempt_download_asset'),
+    )
+    mock_audio_processor_cls = stack.enter_context(
         patch(
             'server.src.service.llm.tool.definitions.audio_to_text.AutoProcessor',
-        ) as mock_processor_cls,
+        ),
+    )
+    mock_audio_model_cls = stack.enter_context(
         patch(
             'server.src.service.llm.tool.definitions.audio_to_text.AutoModelForSpeechSeq2Seq',
-        ) as mock_model_cls,
+        ),
+    )
+    stack.enter_context(
         patch(
             'server.src.service.llm.tool.definitions.audio_to_text.get_device',
         ),
-    ):
-        mock_processor_cls.from_pretrained.return_value = MagicMock()
-        mock_model = MagicMock()
-        mock_model.to.return_value = mock_model
-        mock_model_cls.from_pretrained.return_value = mock_model
+    )
+    mock_clip_processor_cls = stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.CLIPProcessor',
+        ),
+    )
+    mock_clip_model_cls = stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.CLIPModel',
+        ),
+    )
+    stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
+        ),
+    )
+    mock_efficientnet_processor_cls = stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.AutoImageProcessor',
+        ),
+    )
+    mock_efficientnet_model_cls = stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.AutoModelForImageClassification',
+        ),
+    )
+    stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.get_device',
+        ),
+    )
+    return (
+        mock_audio_processor_cls,
+        mock_audio_model_cls,
+        mock_clip_processor_cls,
+        mock_clip_model_cls,
+        mock_efficientnet_processor_cls,
+        mock_efficientnet_model_cls,
+    )
+
+
+def _configure_tool_mocks(
+    mock_audio_processor_cls: MagicMock,
+    mock_audio_model_cls: MagicMock,
+    mock_clip_processor_cls: MagicMock,
+    mock_clip_model_cls: MagicMock,
+    mock_efficientnet_processor_cls: MagicMock,
+    mock_efficientnet_model_cls: MagicMock,
+) -> None:
+    mock_audio_processor_cls.from_pretrained.return_value = MagicMock()
+    mock_audio_model = MagicMock()
+    mock_audio_model.to.return_value = mock_audio_model
+    mock_audio_model_cls.from_pretrained.return_value = mock_audio_model
+    mock_clip_processor_cls.from_pretrained.return_value = MagicMock()
+    mock_clip_model = MagicMock()
+    mock_clip_model.to.return_value = mock_clip_model
+    mock_clip_model_cls.from_pretrained.return_value = mock_clip_model
+    mock_efficientnet_processor_cls.from_pretrained.return_value = MagicMock()
+    mock_efficientnet_model = MagicMock()
+    mock_efficientnet_model.to.return_value = mock_efficientnet_model
+    mock_efficientnet_model_cls.from_pretrained.return_value = mock_efficientnet_model
+
+
+def _seed_registry_model_dirs(models_path: Path) -> None:
+    model_dir = models_path / 'audio_to_text' / 'openai--whisper-tiny'
+    model_dir.mkdir(parents=True)
+    (model_dir / 'config.json').write_text('{}')
+    _clip_model_dir(models_path)
+    _efficientnet_model_dir(models_path)
+    sam_weights = models_path / 'image_segmentation' / 'FastSAM-s.pt'
+    sam_weights.parent.mkdir(parents=True)
+    sam_weights.write_bytes(b'fake-weights')
+
+
+def test_get_tools_returns_configured_tools(tmp_path: Path) -> None:
+    models_path = tmp_path / 'pretrain_models'
+    _seed_registry_model_dirs(models_path)
+
+    with ExitStack() as stack:
+        mocks = _enter_registry_tool_mocks(stack)
+        _configure_tool_mocks(*mocks)
         tools = _tool_registry(models_path).get_tools()
 
-    assert len(tools) == 3
+    assert len(tools) == 5
     assert isinstance(tools[0], ImageSegmentationTool)
     assert tools[0].name == 'image_segmentation'
     assert tools[0].pretrain_models_path == models_path
@@ -60,37 +157,21 @@ def test_get_tools_returns_configured_tools(tmp_path: Path) -> None:
     assert isinstance(tools[2], AudioToTextTool)
     assert tools[2].name == 'audio_to_text'
     assert tools[2].pretrain_models_path == models_path
+    assert isinstance(tools[3], ClIPViTClassifyImageByLabelTool)
+    assert tools[3].name == 'classify_image_by_label'
+    assert tools[3].pretrain_models_path == models_path
+    assert isinstance(tools[4], EfficientNetImageClassificationTool)
+    assert tools[4].name == 'classify_image'
+    assert tools[4].pretrain_models_path == models_path
 
 
 def test_tool_input_schema_exposes_runtime_for_injection(tmp_path: Path) -> None:
     models_path = tmp_path / 'pretrain_models'
-    model_dir = models_path / 'audio_to_text' / 'openai--whisper-tiny'
-    model_dir.mkdir(parents=True)
-    (model_dir / 'config.json').write_text('{}')
-    sam_weights = models_path / 'image_segmentation' / 'FastSAM-s.pt'
-    sam_weights.parent.mkdir(parents=True)
-    sam_weights.write_bytes(b'fake-weights')
+    _seed_registry_model_dirs(models_path)
 
-    with (
-        patch(
-            'server.src.service.llm.tool.definitions.sam.FastSAM',
-            return_value=MagicMock(),
-        ),
-        patch('server.src.service.llm.tool.definitions.sam.attempt_download_asset'),
-        patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.AutoProcessor',
-        ) as mock_processor_cls,
-        patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.AutoModelForSpeechSeq2Seq',
-        ) as mock_model_cls,
-        patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.get_device',
-        ),
-    ):
-        mock_processor_cls.from_pretrained.return_value = MagicMock()
-        mock_model = MagicMock()
-        mock_model.to.return_value = mock_model
-        mock_model_cls.from_pretrained.return_value = mock_model
+    with ExitStack() as stack:
+        mocks = _enter_registry_tool_mocks(stack)
+        _configure_tool_mocks(*mocks)
         tool = _tool_registry(models_path).get_tools()[0]
 
     injected = _get_all_injected_args(tool)

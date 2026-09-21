@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from typing import Any, List, Type
 
 from langchain_core.messages import ToolMessage
@@ -95,8 +96,12 @@ class PublishMediaForDisplayTool(BaseToolDefinition):
             ToolException: If ``media_ids`` is empty or a media ID is missing from
                 the runtime repository.
         """
+        logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
         input = PublishMediaForDisplayToolInput.model_validate(kwargs)
         if not input.media_ids:
+            logging.warning(
+                f'{self.__class__.__name__} Caller provided no media_ids to publish.'
+            )
             raise ToolException(
                 'No media_ids provided. Pass at least one runtime media id to publish.'
             )
@@ -106,12 +111,20 @@ class PublishMediaForDisplayTool(BaseToolDefinition):
         for media_id in input.media_ids:
             runtime_media = media_repository.get_media_artifact(media_id)
             if runtime_media is None:
+                logging.warning(
+                    f'{self.__class__.__name__} Caller provided media id {media_id} '
+                    'but it was not found in media repository.'
+                )
                 raise ToolException(
                     f'{media_id} does NOT exist in runtime media repository.'
                     f'Please select media id from {media_repository.get_media_ids()}'
                 )
             runtime_media_list.append(runtime_media)
 
+        logging.info(
+            f'{self.__class__.__name__} Starting publish for media ids {input.media_ids} '
+            f'under request {runtime.context.prompt_request_id}.'
+        )
         request_id = runtime.context.prompt_request_id
         results = await asyncio.gather(
             *(
@@ -125,6 +138,10 @@ class PublishMediaForDisplayTool(BaseToolDefinition):
         lines = ['Publish media results:']
         for media_id, result in zip(input.media_ids, results, strict=True):
             if isinstance(result, BaseException):
+                logging.warning(
+                    f'{self.__class__.__name__} Failed to publish media id {media_id}: '
+                    f'{result!r}'
+                )
                 lines.append(f'- {media_id}: failed — retry or skip.')
             else:
                 published_urls.append(result)

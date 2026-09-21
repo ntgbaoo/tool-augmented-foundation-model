@@ -5,6 +5,12 @@ from pydantic import BaseModel, ConfigDict
 from server.src.global_config import GlobalConfig
 from server.src.service.llm.tool.definitions.audio_to_text import AudioToTextTool
 from server.src.service.llm.tool.definitions.base import BaseToolDefinition
+from server.src.service.llm.tool.definitions.classify_image import (
+    EfficientNetImageClassificationTool,
+)
+from server.src.service.llm.tool.definitions.classify_image_by_label import (
+    ClIPViTClassifyImageByLabelTool,
+)
 from server.src.service.llm.tool.definitions.publish_media import (
     PublishMediaForDisplayTool,
 )
@@ -46,4 +52,10 @@ class ToolRegistry(BaseModel):
                 published_media_s3_prefix=self.global_config.published_media_s3_prefix,
             ),
             AudioToTextTool(pretrain_models_path=self.pretrain_models_path),
+            ClIPViTClassifyImageByLabelTool(
+                pretrain_models_path=self.pretrain_models_path
+            ),
+            EfficientNetImageClassificationTool(
+                pretrain_models_path=self.pretrain_models_path
+            ),
         ]
