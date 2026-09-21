@@ -2,12 +2,14 @@
 """Encode media files as base64 and write a Postman-ready /prompt JSON payload.
 
 Usage:
-    uv run python scripts/encode_media.py /path/to/media
+    uv run python scripts/encode_media.py /path/to/photo.jpg
+    uv run python scripts/encode_media.py /path/to/media_folder
     uv run python scripts/encode_media.py /path/to/media --prompt "Describe this"
-    uv run python scripts/encode_media.py /path/to/media --output my_payload.json
+    uv run python scripts/encode_media.py /path/to/photo.jpg --output my_payload.json
 
-Reads every file in the folder (non-recursive, skips hidden files and the output file)
-and writes a JSON body you can paste into Postman for POST /prompt.
+For a directory, reads every file in the folder (non-recursive, skips hidden files
+and the output file). For a single file, encodes that file only. Writes a JSON body
+you can paste into Postman for POST /prompt.
 """
 
 from __future__ import annotations
@@ -106,22 +108,31 @@ def collect_files(folder: Path, output_path: Path) -> list[Path]:
     return files
 
 
-def build_payload(folder: Path, prompt: str, output_path: Path) -> dict[str, object]:
-    media = [encode_file(path) for path in collect_files(folder, output_path)]
+def resolve_media_paths(media_path: Path, output_path: Path) -> list[Path]:
+    if media_path.is_file():
+        if media_path.resolve() == output_path.resolve():
+            raise ValueError('Output file cannot be the same as the input file')
+        return [media_path]
+    if media_path.is_dir():
+        return collect_files(media_path, output_path)
+    raise ValueError(f'Not a file or directory: {media_path}')
+
+
+def build_payload(paths: list[Path], prompt: str) -> dict[str, object]:
     return {
         'prompt': prompt,
-        'media': media,
+        'media': [encode_file(path) for path in paths],
     }
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description='Encode folder media to base64 for POST /prompt in Postman.',
+        description='Encode media file(s) to base64 for POST /prompt in Postman.',
     )
     parser.add_argument(
-        'folder',
+        'media_path',
         type=Path,
-        help='Folder containing image, audio, or CSV media files',
+        help='Image, audio, or CSV file, or folder containing such files',
     )
     parser.add_argument(
         '--prompt',
@@ -131,33 +142,45 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         '--output',
         default=DEFAULT_OUTPUT,
-        help=f'Output JSON filename written inside the folder (default: {DEFAULT_OUTPUT})',
+        help=(
+            'Output JSON filename (written next to the input file, or inside the '
+            f'folder when input is a directory; default: {DEFAULT_OUTPUT})'
+        ),
     )
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
-    folder = args.folder.expanduser().resolve()
+    media_path = args.media_path.expanduser().resolve()
 
-    if not folder.is_dir():
-        print(f'Error: not a directory: {folder}', file=sys.stderr)
+    if not media_path.exists():
+        print(f'Error: path does not exist: {media_path}', file=sys.stderr)
         return 1
 
-    output_path = (folder / args.output).resolve()
+    if media_path.is_file():
+        output_dir = media_path.parent
+    elif media_path.is_dir():
+        output_dir = media_path
+    else:
+        print(f'Error: not a file or directory: {media_path}', file=sys.stderr)
+        return 1
+
+    output_path = (output_dir / args.output).resolve()
 
     try:
-        payload = build_payload(folder, args.prompt, output_path)
+        paths = resolve_media_paths(media_path, output_path)
+        payload = build_payload(paths, args.prompt)
     except ValueError as exc:
         print(f'Error: {exc}', file=sys.stderr)
         return 1
 
     output_path.write_text(json.dumps(payload, indent=2), encoding='utf-8')
     print(f'Wrote {len(payload["media"])} media item(s) to {output_path}')
-    for item in payload['media']:
+    for path, item in zip(paths, payload['media'], strict=True):
         data_len = len(item['data'])
         print(
-            f'  - kind={item["kind"]} '
+            f'  - {path.name} kind={item["kind"]} '
             f'content_type={item["content_type"]} '
             f'base64_chars={data_len}',
         )

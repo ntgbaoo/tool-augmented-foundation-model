@@ -96,6 +96,7 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
 
     _image_processor: Any = PrivateAttr(default=None)
     _model: Any = PrivateAttr(default=None)
+    _id2label: dict[int, str] = PrivateAttr(default_factory=dict)
 
     def model_post_init(self, __context: Any) -> None:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
@@ -155,7 +156,7 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
         score, index = scores[0].item(), indices[0].item()
 
         id_to_human_readable_label_mapping = self._model.config.id2label
-        predicted_label = id_to_human_readable_label_mapping[str(index)]
+        predicted_label = id_to_human_readable_label_mapping[index]
 
         response = f"""
             Image {input.image_id} is predicted to be {predicted_label} with confidence {score}
