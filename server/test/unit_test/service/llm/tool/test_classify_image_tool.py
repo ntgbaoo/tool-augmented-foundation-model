@@ -9,6 +9,7 @@ from langchain_core.tools import ToolException
 from langgraph.types import Command
 from pydantic import ValidationError
 from server.src.dto.request.media import CsvMedia, ImageMedia
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.tool.definitions.base import ToolExecutionRuntime
 from server.src.service.llm.tool.definitions.classify_image import (
     DEFAULT_EFFICIENT_NET_MODEL_ID,
@@ -84,6 +85,7 @@ def _runtime(
     runtime = MagicMock(spec=ToolExecutionRuntime)
     runtime.context = ToolRuntimeContext(
         media_repository=media_repository or RuntimeMediaRepository(),
+        graph_repository=RuntimeGraphRepository(),
         prompt_request_id='prompt-req-1',
     )
     runtime.tool_call_id = tool_call_id

@@ -1,9 +1,7 @@
-import io
 import logging
 from pathlib import Path
 from typing import Any, Type
 
-import librosa
 from huggingface_hub import snapshot_download
 from langchain_core.messages.tool import ToolMessage
 from langchain_core.tools import ToolException
@@ -128,7 +126,7 @@ class AudioToTextTool(BaseToolDefinition):
         logging.info(
             f'{self.__class__.__name__} Starting processing audio id {input.audio_id}.'
         )
-        audio, _ = librosa.load(io.BytesIO(media.data), sr=16000, mono=True)
+        audio = media.materialize()
         inputs = self._processor(audio, sampling_rate=16000, return_tensors='pt').to(
             get_device()
         )

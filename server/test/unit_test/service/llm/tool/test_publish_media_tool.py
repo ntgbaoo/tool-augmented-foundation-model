@@ -6,6 +6,7 @@ from langchain_core.tools import ToolException
 from langgraph.types import Command
 from server.src.dto.request.media import ImageMedia
 from server.src.exception.aws_exception import S3Exception
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.tool.definitions.base import ToolExecutionRuntime
 from server.src.service.llm.tool.definitions.publish_media import (
     PublishMediaForDisplayTool,
@@ -26,6 +27,7 @@ def _runtime(
     runtime = MagicMock(spec=ToolExecutionRuntime)
     runtime.context = ToolRuntimeContext(
         media_repository=media_repository or RuntimeMediaRepository(),
+        graph_repository=RuntimeGraphRepository(),
         prompt_request_id=prompt_request_id,
     )
     runtime.tool_call_id = tool_call_id

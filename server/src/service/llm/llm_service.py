@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
 from server.src.exception.base import AppError
 from server.src.exception.llm_exception import LLMProviderException
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.credentials import LLMCredentials
 from server.src.service.llm.model.factory import create_chat_model
@@ -68,12 +69,23 @@ class LLMService:
     ) -> str:
         r"""Generate a response using a tool-augmented agent.
 
+        Creates a per-request ``RuntimeGraphRepository``, seeds initial agent state
+        with existing media and graph ids, and injects both repositories via
+        ``ToolRuntimeContext`` for tool access and dynamic prompt sections.
+
         Args:
-            prompt: The prompt to generate a response from.
-            spec: The model specification.
-            tools: Tools available to the agent for reasoning
-            runtime_media_repository: The runtime media repository.
-            prompt_request_id: The prompt request id.
+            prompt (str): User message to send as the initial human turn.
+            spec (ModelSpec): Model provider, name, and generation parameters.
+            tools (Sequence[BaseTool]): Registered tools exposed to the agent.
+            runtime_media_repository (RuntimeMediaRepository): Media loaded for this request.
+            prompt_request_id (str): Correlation id for logging and S3 publish paths.
+
+        Returns:
+            str: Text content of the agent's final assistant message.
+
+        Raises:
+            AppError: Re-raised from downstream application errors.
+            LLMProviderException: If the agent or model invocation fails unexpectedly.
         """
         logging.info(
             'LLMService: Generating agent response for prompt: %s with %d tools',
@@ -88,8 +100,11 @@ class LLMService:
             context_schema=ToolRuntimeContext,
             middleware=[multimodal_prompt],
         )
+        runtime_graph_repository = RuntimeGraphRepository()
+
         initial_state: MultimodalAgentState = {
             'media_ids': runtime_media_repository.get_media_ids(),
+            'graph_ids': runtime_graph_repository.get_graph_ids(),
             'published_media_urls': [],
             'messages': [HumanMessage(content=prompt)],
         }
@@ -99,6 +114,7 @@ class LLMService:
                 cast(Any, initial_state),
                 context=ToolRuntimeContext(
                     media_repository=runtime_media_repository,
+                    graph_repository=runtime_graph_repository,
                     prompt_request_id=prompt_request_id,
                 ),
             )

@@ -128,7 +128,7 @@ class ImageSegmentationTool(BaseToolDefinition):
             f'{input.image_id} with top_k={input.top_k}.'
         )
         # 2. Segment the image
-        image = Image.open(io.BytesIO(media.data)).convert('RGB')
+        image = media.materialize()
         image_array = np.array(image)
         batch_results = self._model(
             image_array,

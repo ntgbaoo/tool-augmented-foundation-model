@@ -1,9 +1,13 @@
 import base64
 import binascii
-from abc import ABC
+import io
+from abc import ABC, abstractmethod
 from enum import Enum
-from typing import Annotated, ClassVar, Literal, Union
+from typing import Annotated, Any, ClassVar, Literal, Union
 
+import librosa
+import pandas as pd
+from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -14,12 +18,16 @@ class MediaKind(str, Enum):
 
 
 class Media(BaseModel, ABC):
-    r"""Media model.
+    r"""Base media payload for prompt requests and runtime tool consumption.
+
+    Request JSON may supply ``data`` as a base64 string; validation stores raw
+    ``bytes``. Subclasses implement ``materialize()`` to produce the in-memory
+    form expert tools expect (PIL image, audio waveform, DataFrame, etc.).
 
     Attributes:
         content_type: The content type of the media.
-        data: The data of the media - base64 encoded.
-        kind: The kind of the media.
+        data: Raw media bytes after base64 decoding when applicable.
+        kind: Discriminator for the concrete media variant.
     """
 
     content_type: str = Field(
@@ -81,6 +89,18 @@ class Media(BaseModel, ABC):
             return value
         raise TypeError('Media data must be a base64 string or bytes')
 
+    @abstractmethod
+    def materialize(self) -> Any:
+        r"""Decode ``data`` into the runtime object for this media kind.
+
+        Returns:
+            Any: Kind-specific representation (subclass docstrings specify type).
+
+        Raises:
+            ValueError: If ``data`` cannot be parsed for the concrete media type.
+        """
+        ...
+
 
 class ImageMedia(Media):
     r"""Image media model.
@@ -114,6 +134,17 @@ class ImageMedia(Media):
                 f'Allowed types: {allowed}',
             )
         return normalized
+
+    def materialize(self) -> Any:
+        r"""Load stored bytes as an RGB PIL image.
+
+        Returns:
+            PIL.Image.Image: Image in RGB mode for vision and segmentation tools.
+
+        Raises:
+            PIL.UnidentifiedImageError: If ``data`` is not a recognized image format.
+        """
+        return Image.open(io.BytesIO(self.data)).convert('RGB')
 
 
 class AudioMedia(Media):
@@ -155,6 +186,18 @@ class AudioMedia(Media):
             )
         return normalized
 
+    def materialize(self) -> Any:
+        r"""Load stored bytes as a mono waveform resampled to 16 kHz.
+
+        Returns:
+            numpy.ndarray: One-dimensional float waveform suitable for Whisper.
+
+        Raises:
+            librosa.util.exceptions.ParameterError: If ``data`` is not decodable audio.
+        """
+        audio, _ = librosa.load(io.BytesIO(self.data), sr=16000, mono=True)
+        return audio
+
 
 class CsvMedia(Media):
     r"""CSV media model.
@@ -195,6 +238,17 @@ class CsvMedia(Media):
         except UnicodeDecodeError as exc:
             raise ValueError('CSV media must be valid UTF-8 text') from exc
         return data
+
+    def materialize(self) -> Any:
+        r"""Parse stored UTF-8 CSV bytes into a tabular DataFrame.
+
+        Returns:
+            pandas.DataFrame: Parsed CSV with inferred column types.
+
+        Raises:
+            pandas.errors.ParserError: If ``data`` is not valid CSV text.
+        """
+        return pd.read_csv(io.BytesIO(self.data))
 
 
 MediaUnion = Annotated[

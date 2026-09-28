@@ -9,6 +9,7 @@ from langchain_core.tools import ToolException
 from langgraph.types import Command
 from pydantic import ValidationError
 from server.src.dto.request.media import AudioMedia, ImageMedia
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.tool.definitions.audio_to_text import (
     DEFAULT_AUDIO_TO_TEXT_MODEL_ID,
     AudioToTextTool,
@@ -70,6 +71,7 @@ def _runtime(
     runtime = MagicMock(spec=ToolExecutionRuntime)
     runtime.context = ToolRuntimeContext(
         media_repository=media_repository or RuntimeMediaRepository(),
+        graph_repository=RuntimeGraphRepository(),
         prompt_request_id='prompt-req-1',
     )
     runtime.tool_call_id = tool_call_id
@@ -124,8 +126,8 @@ def test_execute_returns_transcription_command(
 
     with (
         patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
-            return_value=(waveform, 16000),
+            'server.src.dto.request.media.AudioMedia.materialize',
+            return_value=waveform,
         ),
         patch(
             'server.src.service.llm.tool.definitions.audio_to_text.get_device',
@@ -187,8 +189,8 @@ def test_execute_raises_when_transcription_is_empty(
 
     with (
         patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
-            return_value=(np.array([0.0]), 16000),
+            'server.src.dto.request.media.AudioMedia.materialize',
+            return_value=np.array([0.0]),
         ),
         patch(
             'server.src.service.llm.tool.definitions.audio_to_text.get_device',
@@ -211,8 +213,8 @@ def test_run_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
 
     with (
         patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
-            return_value=(np.array([0.0]), 16000),
+            'server.src.dto.request.media.AudioMedia.materialize',
+            return_value=np.array([0.0]),
         ),
         patch(
             'server.src.service.llm.tool.definitions.audio_to_text.get_device',
@@ -236,8 +238,8 @@ def test_aexecute_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
 
     with (
         patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.librosa.load',
-            return_value=(np.array([0.0]), 16000),
+            'server.src.dto.request.media.AudioMedia.materialize',
+            return_value=np.array([0.0]),
         ),
         patch(
             'server.src.service.llm.tool.definitions.audio_to_text.get_device',
