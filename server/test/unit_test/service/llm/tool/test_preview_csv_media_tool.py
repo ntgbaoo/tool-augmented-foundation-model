@@ -35,7 +35,7 @@ def _runtime(
 
 def test_execute_returns_first_page_with_pagination_flags() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=CSV_BYTES),
     )
     tool = PreviewCSVMediaTool(page_rows_cap=2)
@@ -58,7 +58,7 @@ def test_execute_returns_first_page_with_pagination_flags() -> None:
 
 def test_execute_returns_empty_slice_when_page_past_end() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=CSV_BYTES),
     )
     tool = PreviewCSVMediaTool(page_rows_cap=2)
@@ -82,7 +82,7 @@ def test_execute_raises_when_media_id_missing() -> None:
 
 def test_execute_raises_when_media_is_not_csv() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'png'),
     )
     tool = PreviewCSVMediaTool()

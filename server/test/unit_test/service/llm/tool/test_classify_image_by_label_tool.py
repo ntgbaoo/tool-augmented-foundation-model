@@ -131,7 +131,7 @@ def test_execute_returns_classification_command(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -165,7 +165,7 @@ def test_execute_can_predict_others_fallback(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -215,7 +215,7 @@ def test_execute_raises_when_media_is_not_image(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=b'name,value\na,1'),
     )
     runtime = _runtime(media_repository)
@@ -232,7 +232,7 @@ def test_run_delegates_to_execute(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -256,10 +256,10 @@ def test_aexecute_delegates_to_execute(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav'),
     )
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)

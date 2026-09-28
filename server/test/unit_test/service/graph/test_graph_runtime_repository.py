@@ -10,21 +10,21 @@ def _sample_graph() -> GraphModality:
     )
 
 
-def test_add_graph_returns_sequential_ids() -> None:
+def test_add_returns_sequential_ids() -> None:
     repository = RuntimeGraphRepository()
 
-    first_id = repository.add_graph(_sample_graph())
-    second_id = repository.add_graph(_sample_graph())
+    first_id = repository.add(_sample_graph())
+    second_id = repository.add(_sample_graph())
 
     assert first_id == 'graph_0'
     assert second_id == 'graph_1'
-    assert repository.get_graph_ids() == ['graph_0', 'graph_1']
+    assert repository.ids() == ['graph_0', 'graph_1']
 
 
-def test_get_graph_returns_stored_modality() -> None:
+def test_get_returns_stored_modality() -> None:
     repository = RuntimeGraphRepository()
     graph = _sample_graph()
-    graph_id = repository.add_graph(graph)
+    graph_id = repository.add(graph)
 
-    assert repository.get_graph(graph_id) == graph
-    assert repository.get_graph('missing') is None
+    assert repository.get(graph_id) == graph
+    assert repository.get('missing') is None

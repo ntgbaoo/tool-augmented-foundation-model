@@ -102,7 +102,7 @@ class AudioToTextTool(BaseToolDefinition):
         input = AudioToTextToolInput.model_validate(kwargs)
         media_repository = runtime.context.media_repository
 
-        media = media_repository.get_media_artifact(input.audio_id)
+        media = media_repository.get(input.audio_id)
         if media is None:
             logging.warning(
                 f'{self.__class__.__name__} Caller provided audio id {input.audio_id} '

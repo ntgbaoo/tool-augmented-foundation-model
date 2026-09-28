@@ -119,7 +119,7 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
 
 def test_execute_returns_segmentation_command(sam_tool: ImageSegmentationTool) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -150,7 +150,7 @@ def test_execute_returns_segmentation_command(sam_tool: ImageSegmentationTool) -
     assert len(artifact.components) == 1
     assert isinstance(artifact.components[0], SegmentedImage)
     assert artifact.components[0].scores == pytest.approx(0.9)
-    assert media_repository.get_media_artifact('image_1') is not None
+    assert media_repository.get('image_1') is not None
 
 
 def test_execute_rejects_invalid_input(sam_tool: ImageSegmentationTool) -> None:
@@ -171,7 +171,7 @@ def test_execute_raises_when_media_is_not_image(
     sam_tool: ImageSegmentationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=b'name,value\na,1'),
     )
     runtime = _runtime(media_repository)
@@ -184,7 +184,7 @@ def test_execute_returns_no_segments_message_when_masks_missing(
     sam_tool: ImageSegmentationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -204,7 +204,7 @@ def test_execute_returns_no_segments_message_when_masks_missing(
 
 def test_execute_limits_segments_to_top_k(sam_tool: ImageSegmentationTool) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -229,7 +229,7 @@ def test_execute_returns_no_segments_when_top_segment_index_is_zero(
 ) -> None:
     """Documents current behavior: `not keep.any()` treats index 0 as falsy."""
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -247,7 +247,7 @@ def test_execute_returns_no_segments_when_top_segment_index_is_zero(
 
 def test_run_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -269,7 +269,7 @@ def test_run_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
 
 def test_aexecute_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -291,7 +291,7 @@ def test_aexecute_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
 
 def test_arun_delegates_to_execute(sam_tool: ImageSegmentationTool) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)

@@ -51,7 +51,7 @@ def _publish_tool(
 
 def test_aexecute_publishes_media_and_returns_markdown_links() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'png-bytes'),
     )
     s3_client = MagicMock(spec=S3Client)
@@ -98,10 +98,10 @@ def test_aexecute_raises_when_media_not_found() -> None:
 
 def test_aexecute_reports_partial_failure_without_aborting_batch() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'first'),
     )
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'second'),
     )
     s3_client = MagicMock(spec=S3Client)
@@ -125,7 +125,7 @@ def test_aexecute_reports_partial_failure_without_aborting_batch() -> None:
 
 def test_execute_delegates_to_aexecute() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'png-bytes'),
     )
     tool = _publish_tool()

@@ -53,7 +53,7 @@ class BuildGraphFromCSVOutput(BaseModel):
     r"""Structured tool output after a graph is stored in the runtime repository.
 
     Args:
-        new_graph_id (str): Id assigned by ``RuntimeGraphRepository.add_graph``.
+        new_graph_id (str): Id assigned by ``RuntimeGraphRepository.add``.
     """
 
     new_graph_id: str = Field(
@@ -131,7 +131,7 @@ class BuildGraphFromCSVTool(BaseToolDefinition):
 
         media_repository = runtime.context.media_repository
         graph_repository = runtime.context.graph_repository
-        media: Media | None = media_repository.get_media_artifact(input.media_id)
+        media: Media | None = media_repository.get(input.media_id)
 
         if media is None:
             logging.warning(
@@ -175,7 +175,7 @@ class BuildGraphFromCSVTool(BaseToolDefinition):
             )
             raise ToolException('Unexpected error while trying constructing the graph')
 
-        new_graph_id = graph_repository.add_graph(graph_modality)
+        new_graph_id = graph_repository.add(graph_modality)
 
         response = (
             f'Built graph and added to graph runtime repository with id:{new_graph_id}'

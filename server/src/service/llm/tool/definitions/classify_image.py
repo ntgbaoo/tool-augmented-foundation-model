@@ -120,7 +120,7 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
         media_repository = runtime.context.media_repository
         device = get_device()
 
-        media: Media | None = media_repository.get_media_artifact(input.image_id)
+        media: Media | None = media_repository.get(input.image_id)
 
         if media is None:
             logging.warning(

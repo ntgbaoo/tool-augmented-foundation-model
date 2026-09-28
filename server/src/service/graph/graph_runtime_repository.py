@@ -11,6 +11,8 @@ class RuntimeGraphRepository(BaseModel):
     The same instance must be shared via ``ToolRuntimeContext`` and agent state so
     new graph ids surface in the dynamic system prompt.
 
+    Implements ``RuntimeArtifactRepository[GraphModality]`` (see ``tool.runtime``).
+
     Attributes:
         repository (Dict[str, GraphModality]): Graph id to ``GraphModality`` payload.
     """
@@ -20,31 +22,31 @@ class RuntimeGraphRepository(BaseModel):
         description='Runtime graph artifacts keyed by assigned graph id.',
     )
 
-    def get_graph(self, graph_id: str) -> GraphModality | None:
+    def get(self, artifact_id: str) -> GraphModality | None:
         r"""Look up a graph by runtime id.
 
         Args:
-            graph_id (str): Id returned from ``add_graph`` or listed in agent state.
+            artifact_id (str): Id returned from ``add`` or listed in agent state.
 
         Returns:
-            GraphModality | None: Stored graph, or ``None`` if ``graph_id`` is unknown.
+            GraphModality | None: Stored graph, or ``None`` if unknown.
         """
-        return self.repository.get(graph_id)
+        return self.repository.get(artifact_id)
 
-    def add_graph(self, graph: GraphModality) -> str:
+    def add(self, artifact: GraphModality) -> str:
         r"""Store a graph and assign a new runtime id.
 
         Args:
-            graph (GraphModality): Built graph artifact (e.g. from ``GraphModality.from_raw``).
+            artifact (GraphModality): Built graph (e.g. from ``GraphModality.from_raw``).
 
         Returns:
-            str: Assigned id (``graph_{n}``) to pass to graph tools and agent state.
+            str: Assigned id (``graph_{n}``) for tools and agent state.
         """
-        new_graph_id = self._new_graph_id()
-        self.repository[new_graph_id] = graph
-        return new_graph_id
+        graph_id = self._new_graph_id()
+        self.repository[graph_id] = artifact
+        return graph_id
 
-    def get_graph_ids(self) -> List[str]:
+    def ids(self) -> List[str]:
         r"""List graph ids currently in the repository.
 
         Returns:

@@ -103,8 +103,8 @@ class LLMService:
         runtime_graph_repository = RuntimeGraphRepository()
 
         initial_state: MultimodalAgentState = {
-            'media_ids': runtime_media_repository.get_media_ids(),
-            'graph_ids': runtime_graph_repository.get_graph_ids(),
+            'media_ids': runtime_media_repository.ids(),
+            'graph_ids': runtime_graph_repository.ids(),
             'published_media_urls': [],
             'messages': [HumanMessage(content=prompt)],
         }

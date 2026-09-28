@@ -114,7 +114,7 @@ def test_execute_returns_transcription_command(
     audio_tool: AudioToTextTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
     )
     runtime = _runtime(media_repository)
@@ -166,7 +166,7 @@ def test_execute_raises_when_media_is_not_audio(
     audio_tool: AudioToTextTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'png-bytes'),
     )
     runtime = _runtime(media_repository)
@@ -179,7 +179,7 @@ def test_execute_raises_when_transcription_is_empty(
     audio_tool: AudioToTextTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
     )
     runtime = _runtime(media_repository)
@@ -203,7 +203,7 @@ def test_execute_raises_when_transcription_is_empty(
 
 def test_run_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
     )
     runtime = _runtime(media_repository)
@@ -228,7 +228,7 @@ def test_run_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
 
 def test_aexecute_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
     )
     runtime = _runtime(media_repository)

@@ -35,7 +35,7 @@ def _runtime(
 
 def test_execute_builds_graph_and_returns_graph_id() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=CSV_BYTES),
     )
     graph_repository = RuntimeGraphRepository()
@@ -53,7 +53,7 @@ def test_execute_builds_graph_and_returns_graph_id() -> None:
     assert isinstance(result, Command)
     assert result.update is not None
     assert result.update['graph_ids'] == ['graph_0']
-    stored = graph_repository.get_graph('graph_0')
+    stored = graph_repository.get('graph_0')
     assert stored is not None
     assert stored.node_idx_map[0] == 'Alice'
     message = result.update['messages'][0]
@@ -79,7 +79,7 @@ def test_execute_raises_when_media_id_missing() -> None:
 
 def test_execute_raises_when_media_is_not_csv() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'png'),
     )
     tool = BuildGraphFromCSVTool()
@@ -97,7 +97,7 @@ def test_execute_raises_when_media_is_not_csv() -> None:
 
 def test_execute_raises_when_column_names_invalid() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=CSV_BYTES),
     )
     tool = BuildGraphFromCSVTool()

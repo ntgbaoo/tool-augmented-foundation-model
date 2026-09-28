@@ -109,7 +109,7 @@ class PublishMediaForDisplayTool(BaseToolDefinition):
         media_repository = runtime.context.media_repository
         runtime_media_list = []
         for media_id in input.media_ids:
-            runtime_media = media_repository.get_media_artifact(media_id)
+            runtime_media = media_repository.get(media_id)
             if runtime_media is None:
                 logging.warning(
                     f'{self.__class__.__name__} Caller provided media id {media_id} '
@@ -117,7 +117,7 @@ class PublishMediaForDisplayTool(BaseToolDefinition):
                 )
                 raise ToolException(
                     f'{media_id} does NOT exist in runtime media repository.'
-                    f'Please select media id from {media_repository.get_media_ids()}'
+                    f'Please select media id from {media_repository.ids()}'
                 )
             runtime_media_list.append(runtime_media)
 

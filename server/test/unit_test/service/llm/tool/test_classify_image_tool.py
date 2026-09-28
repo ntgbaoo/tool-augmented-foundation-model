@@ -136,7 +136,7 @@ def test_execute_returns_classification_command(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -169,7 +169,7 @@ def test_execute_resolves_id2label_with_int_keys(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -208,7 +208,7 @@ def test_execute_raises_when_media_is_not_image(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=b'name,value\na,1'),
     )
     runtime = _runtime(media_repository)
@@ -221,7 +221,7 @@ def test_run_delegates_to_execute(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -241,7 +241,7 @@ def test_aexecute_delegates_to_execute(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)

@@ -142,7 +142,7 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         input.candidate_labels.append('others')
         device = get_device()
         self._model.to(device)
-        media: Media | None = media_repository.get_media_artifact(input.image_id)
+        media: Media | None = media_repository.get(input.image_id)
 
         if media is None:
             logging.warning(

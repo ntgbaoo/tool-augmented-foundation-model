@@ -114,7 +114,7 @@ class PreviewCSVMediaTool(BaseToolDefinition):
         input = PreviewCSVMediaInput.model_validate(kwargs)
 
         media_repository = runtime.context.media_repository
-        media: Media | None = media_repository.get_media_artifact(input.media_id)
+        media: Media | None = media_repository.get(input.media_id)
 
         if media is None:
             logging.warning(

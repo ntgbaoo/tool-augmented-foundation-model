@@ -130,10 +130,10 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
         'messages': [AIMessage(content='agent reply')],
     }
     runtime_media_repository = RuntimeMediaRepository()
-    runtime_media_repository.add_media_artifact(
+    runtime_media_repository.add(
         ImageMedia(content_type='image/png', data=b'first'),
     )
-    runtime_media_repository.add_media_artifact(
+    runtime_media_repository.add(
         ImageMedia(content_type='image/jpeg', data=b'second'),
     )
 

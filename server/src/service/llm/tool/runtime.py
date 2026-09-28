@@ -1,5 +1,5 @@
 import operator
-from typing import Annotated
+from typing import Annotated, Protocol, TypeVar
 
 from langchain.agents import AgentState
 from pydantic import BaseModel, ConfigDict
@@ -7,6 +7,27 @@ from server.src.service.graph.graph_runtime_repository import RuntimeGraphReposi
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
+
+T = TypeVar('T')
+
+
+class RuntimeArtifactRepository(Protocol[T]):
+    r"""Contract for in-memory runtime artifact stores used by tools.
+
+    Implementations assign ids on ``add`` and expose stable ``get`` / ``ids``.
+    """
+
+    def get(self, artifact_id: str) -> T | None:
+        r"""Return the artifact for ``artifact_id``, or ``None`` if missing."""
+        ...
+
+    def add(self, artifact: T) -> str:
+        r"""Store ``artifact`` and return its assigned runtime id."""
+        ...
+
+    def ids(self) -> list[str]:
+        r"""Return artifact ids in insertion order."""
+        ...
 
 
 class ToolRuntimeContext(BaseModel):

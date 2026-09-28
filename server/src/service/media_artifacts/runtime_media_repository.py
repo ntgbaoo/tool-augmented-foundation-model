@@ -22,37 +22,39 @@ def _media_from_model(media_model: MediaModel) -> Media:
 class RuntimeMediaRepository(BaseModel):
     r"""Runtime media repository.
 
+    Implements ``RuntimeArtifactRepository[Media]`` (see ``tool.runtime``).
+
     Attributes:
         repository: A dictionary of media artifacts keyed by runtime media id.
     """
 
     repository: Dict[str, Media] = Field(default_factory=dict)
 
-    def get_media_artifact(self, media_id: str) -> Media | None:
+    def get(self, artifact_id: str) -> Media | None:
         r"""Get a media artifact from the repository.
 
         Args:
-            media_id: The id of the media artifact to get.
+            artifact_id: The id of the media artifact to get.
 
         Returns:
             The media artifact, or None if not found.
         """
-        return self.repository.get(media_id)
+        return self.repository.get(artifact_id)
 
-    def add_media_artifact(self, media: Media) -> str:
+    def add(self, artifact: Media) -> str:
         r"""Add a media artifact to the repository.
 
         Args:
-            media: The media artifact to add.
+            artifact: The media artifact to add.
 
         Returns:
             The id of the added media artifact.
         """
-        new_media_id = self._new_media_id(media.kind)
-        self.repository[new_media_id] = media
-        return new_media_id
+        media_id = self._new_media_id(artifact.kind)
+        self.repository[media_id] = artifact
+        return media_id
 
-    def get_media_ids(self) -> List[str]:
+    def ids(self) -> List[str]:
         r"""Get the list of media ids from the repository.
 
         Returns:
@@ -90,8 +92,7 @@ class RuntimeMediaRepository(BaseModel):
         repository = cls()
         for media_model in media_models:
             media = _media_from_model(media_model)
-            media_id = repository._new_media_id(media_model.kind)
-            repository.repository[media_id] = media
+            repository.add(media)
         return repository
 
     def _new_media_id(self, media_kind: MediaKind) -> str:

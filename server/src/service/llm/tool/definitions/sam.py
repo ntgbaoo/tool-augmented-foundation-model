@@ -101,7 +101,7 @@ class ImageSegmentationTool(BaseToolDefinition):
         input = ImageSegmentationToolInput.model_validate(kwargs)
         device = get_device()
         self._model.to(device)
-        media: Media | None = media_repository.get_media_artifact(input.image_id)
+        media: Media | None = media_repository.get(input.image_id)
 
         if media is None:
             logging.warning(
@@ -191,7 +191,7 @@ class ImageSegmentationTool(BaseToolDefinition):
                 data=buffer.getvalue(),
             )
 
-            media_id = media_repository.add_media_artifact(media)
+            media_id = media_repository.add(media)
             new_media_ids.append(media_id)
 
             results.append(
