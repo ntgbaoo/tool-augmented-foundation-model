@@ -7,6 +7,7 @@ from server.src.exception.llm_exception import (
     LLMProviderException,
     LLMUnsupportedChainException,
 )
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.chain.base import ChainType
 from server.src.service.llm.llm_service import LLMService
 from server.src.service.llm.model.model_hyperparameters import ModelProvider, ModelSpec
@@ -108,17 +109,17 @@ def test_generate_agent_response_returns_agent_output() -> None:
         context_schema=ToolRuntimeContext,
         middleware=[multimodal_prompt],
     )
-    mock_agent.invoke.assert_called_once_with(
-        {
-            'media_ids': [],
-            'published_media_urls': [],
-            'messages': [HumanMessage(content='hello')],
-        },
-        context=ToolRuntimeContext(
-            media_repository=runtime_media_repository,
-            prompt_request_id='prompt-req-1',
-        ),
-    )
+    invoke_args = mock_agent.invoke.call_args
+    assert invoke_args[0][0] == {
+        'media_ids': [],
+        'graph_ids': [],
+        'published_media_urls': [],
+        'messages': [HumanMessage(content='hello')],
+    }
+    context = invoke_args[1]['context']
+    assert context.media_repository is runtime_media_repository
+    assert isinstance(context.graph_repository, RuntimeGraphRepository)
+    assert context.prompt_request_id == 'prompt-req-1'
 
 
 def test_generate_agent_response_passes_runtime_media_ids() -> None:
@@ -129,10 +130,10 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
         'messages': [AIMessage(content='agent reply')],
     }
     runtime_media_repository = RuntimeMediaRepository()
-    runtime_media_repository.add_media_artifact(
+    runtime_media_repository.add(
         ImageMedia(content_type='image/png', data=b'first'),
     )
-    runtime_media_repository.add_media_artifact(
+    runtime_media_repository.add(
         ImageMedia(content_type='image/jpeg', data=b'second'),
     )
 
@@ -156,16 +157,12 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
             prompt_request_id='prompt-req-2',
         )
 
-    mock_agent.invoke.assert_called_once_with(
-        {
-            'media_ids': ['image_0', 'image_1'],
-            'published_media_urls': [],
-            'messages': [HumanMessage(content='segment the image')],
-        },
-        context=ToolRuntimeContext(
-            media_repository=runtime_media_repository,
-            prompt_request_id='prompt-req-2',
-        ),
+    invoke_args = mock_agent.invoke.call_args
+    assert invoke_args[0][0]['media_ids'] == ['image_0', 'image_1']
+    assert invoke_args[0][0]['graph_ids'] == []
+    assert invoke_args[1]['context'].media_repository is runtime_media_repository
+    assert isinstance(
+        invoke_args[1]['context'].graph_repository, RuntimeGraphRepository
     )
 
 

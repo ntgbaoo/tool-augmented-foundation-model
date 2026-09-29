@@ -134,5 +134,5 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
     assert call_kwargs['spec'] == agent_runtime_config.model_spec
     assert call_kwargs['tools'] == []
     assert isinstance(call_kwargs['runtime_media_repository'], RuntimeMediaRepository)
-    assert call_kwargs['runtime_media_repository'].get_media_ids() == ['image_0']
+    assert call_kwargs['runtime_media_repository'].ids() == ['image_0']
     assert call_kwargs['prompt_request_id'] == prompt_request_model.prompt_request_id

@@ -9,6 +9,7 @@ from langchain_core.tools import ToolException
 from langgraph.types import Command
 from pydantic import ValidationError
 from server.src.dto.request.media import AudioMedia, CsvMedia, ImageMedia
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.tool.definitions.base import ToolExecutionRuntime
 from server.src.service.llm.tool.definitions.classify_image_by_label import (
     DEFAULT_CLIP_VIT_IMAGE_CLASSIFICATION_MODEL_ID,
@@ -81,6 +82,7 @@ def _runtime(
     runtime = MagicMock(spec=ToolExecutionRuntime)
     runtime.context = ToolRuntimeContext(
         media_repository=media_repository or RuntimeMediaRepository(),
+        graph_repository=RuntimeGraphRepository(),
         prompt_request_id='prompt-req-1',
     )
     runtime.tool_call_id = tool_call_id
@@ -129,7 +131,7 @@ def test_execute_returns_classification_command(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -163,7 +165,7 @@ def test_execute_can_predict_others_fallback(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -213,7 +215,7 @@ def test_execute_raises_when_media_is_not_image(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=b'name,value\na,1'),
     )
     runtime = _runtime(media_repository)
@@ -230,7 +232,7 @@ def test_run_delegates_to_execute(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -254,10 +256,10 @@ def test_aexecute_delegates_to_execute(
     clip_tool: ClIPViTClassifyImageByLabelTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav'),
     )
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)

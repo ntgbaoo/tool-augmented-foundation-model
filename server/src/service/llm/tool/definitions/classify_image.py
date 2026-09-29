@@ -1,4 +1,3 @@
-import io
 import logging
 from pathlib import Path
 from typing import Any, Type
@@ -8,7 +7,6 @@ from huggingface_hub import snapshot_download
 from langchain_core.messages.tool import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
-from PIL import Image
 from pydantic import BaseModel, Field, PrivateAttr
 from server.src.dto.request.media import Media, MediaKind
 from server.src.service.llm.tool.definitions.base import (
@@ -122,7 +120,7 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
         media_repository = runtime.context.media_repository
         device = get_device()
 
-        media: Media | None = media_repository.get_media_artifact(input.image_id)
+        media: Media | None = media_repository.get(input.image_id)
 
         if media is None:
             logging.warning(
@@ -144,7 +142,7 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
                 f'Please select an image from this list: {media_repository.get_media_ids_by_kind(MediaKind.IMAGE)}'
             )
 
-        image = Image.open(io.BytesIO(media.data)).convert('RGB')
+        image = media.materialize()
 
         inputs = self._image_processor(images=image, return_tensors='pt').to(device)
 

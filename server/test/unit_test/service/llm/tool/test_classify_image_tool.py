@@ -9,6 +9,7 @@ from langchain_core.tools import ToolException
 from langgraph.types import Command
 from pydantic import ValidationError
 from server.src.dto.request.media import CsvMedia, ImageMedia
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.tool.definitions.base import ToolExecutionRuntime
 from server.src.service.llm.tool.definitions.classify_image import (
     DEFAULT_EFFICIENT_NET_MODEL_ID,
@@ -84,6 +85,7 @@ def _runtime(
     runtime = MagicMock(spec=ToolExecutionRuntime)
     runtime.context = ToolRuntimeContext(
         media_repository=media_repository or RuntimeMediaRepository(),
+        graph_repository=RuntimeGraphRepository(),
         prompt_request_id='prompt-req-1',
     )
     runtime.tool_call_id = tool_call_id
@@ -134,7 +136,7 @@ def test_execute_returns_classification_command(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -167,7 +169,7 @@ def test_execute_resolves_id2label_with_int_keys(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -206,7 +208,7 @@ def test_execute_raises_when_media_is_not_image(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         CsvMedia(content_type='text/csv', data=b'name,value\na,1'),
     )
     runtime = _runtime(media_repository)
@@ -219,7 +221,7 @@ def test_run_delegates_to_execute(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
@@ -239,7 +241,7 @@ def test_aexecute_delegates_to_execute(
     classify_image_tool: EfficientNetImageClassificationTool,
 ) -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)

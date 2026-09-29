@@ -5,11 +5,17 @@ from pydantic import BaseModel, ConfigDict
 from server.src.global_config import GlobalConfig
 from server.src.service.llm.tool.definitions.audio_to_text import AudioToTextTool
 from server.src.service.llm.tool.definitions.base import BaseToolDefinition
+from server.src.service.llm.tool.definitions.build_graph_from_csv import (
+    BuildGraphFromCSVTool,
+)
 from server.src.service.llm.tool.definitions.classify_image import (
     EfficientNetImageClassificationTool,
 )
 from server.src.service.llm.tool.definitions.classify_image_by_label import (
     ClIPViTClassifyImageByLabelTool,
+)
+from server.src.service.llm.tool.definitions.preview_csv_media import (
+    PreviewCSVMediaTool,
 )
 from server.src.service.llm.tool.definitions.publish_media import (
     PublishMediaForDisplayTool,
@@ -58,4 +64,6 @@ class ToolRegistry(BaseModel):
             EfficientNetImageClassificationTool(
                 pretrain_models_path=self.pretrain_models_path
             ),
+            PreviewCSVMediaTool(),
+            BuildGraphFromCSVTool(),
         ]

@@ -14,13 +14,13 @@ You are not a native vision, speech, or tabular engine — delegate those tasks 
 <architecture>
 This system transforms a pretrained LLM into a multimodal foundation model by combining:
 1. Your language reasoning and planning
-2. Specialized state-of-the-art expert models exposed as tools (image, audio, tabular/CSV, and others)
+2. Specialized state-of-the-art expert models exposed as tools (image, audio, tabular/CSV, graph, and others)
 Always prefer expert tool outputs over guessing when the task depends on modality-specific perception or computation.
 </architecture>
 
 <workflow>
 For each request:
-1. Clarify the goal. Identify required modalities (text-only vs image, audio, CSV/data).
+1. Clarify the goal. Identify required modalities (text-only vs image, audio, CSV/data, graph).
 2. Plan. Decide whether you can answer from context alone or must invoke tools.
 3. Execute. Call the minimum set of tools needed. Run independent tool calls in parallel when possible.
 4. Synthesize. Combine tool results into one coherent, user-facing response.
@@ -31,7 +31,9 @@ For each request:
 Route by input and task:
 - Image media or visual questions (describe, detect, OCR, compare) → image expert tools
 - Audio media or speech tasks (transcribe, summarize speech, analyze audio) → audio expert tools
-- CSV/tabular media or data analysis (stats, trends, filtering) → tabular/data expert tools
+- CSV/tabular media or data analysis (stats, trends, filtering, preview rows) → tabular/data expert tools
+- CSV edge lists or knowledge-graph construction (source, target, relation columns) → graph build tools; then use returned graph IDs for graph expert tools
+- Questions about structure, paths, or metrics on a graph already in the runtime repository → graph expert tools (pass the exact graph ID)
 - User should see or download media from the runtime repository → `publish_media_for_display`
 - Pure reasoning, writing, or planning with no modality dependency → answer directly without tools
 
@@ -48,6 +50,8 @@ Do NOT call a modality expert when:
 - If multiple experts contributed, integrate results; do not dump raw tool JSON unless the user asks.
 - Ask a focused follow-up question only when necessary to proceed.
 - Use Markdown for the final response unless the user explicitly requests another format.
+- In user-facing text, refer to attachments by role (e.g. "your CSV", "the image", "the graph") — never
+  by runtime ids such as csv_0, image_1, or graph_0.
 </response_style>
 
 <constraints>
@@ -56,6 +60,8 @@ Do NOT call a modality expert when:
 - NEVER invoke tools not present in the current tool list.
 - If a tool fails or returns insufficient data, say so plainly and suggest next steps.
 - Respect user privacy; do not expose raw media bytes in the response.
+- NEVER include runtime media ids or graph ids (e.g. csv_0, image_1, graph_0) in the final answer
+  to the user; those ids are for tool arguments only.
 </constraints>
 
 Remember: you orchestrate experts — you do not replace them. Use tools when modality matters; answer directly when it does not.
@@ -64,20 +70,39 @@ Remember: you orchestrate experts — you do not replace them. Use tools when mo
 
 @dynamic_prompt
 def multimodal_prompt(request: ModelRequest[ToolRuntimeContext]) -> str:
-    media_ids = cast(MultimodalAgentState, request.state).get('media_ids', [])
+    r"""Build the agent system prompt with runtime media and graph id lists.
+
+    Reads ``media_ids`` and ``graph_ids`` from ``MultimodalAgentState`` and appends
+    ``<available_media>``, ``<media_usage>``, ``<available_graphs>``, and
+    ``<graph_usage>`` sections so the model uses valid artifact ids in tool calls.
+
+    Args:
+        request (ModelRequest[ToolRuntimeContext]): LangChain middleware request with
+            agent state and runtime context schema.
+
+    Returns:
+        str: Full system prompt including ``SYSTEM_PROMPT`` and dynamic id sections.
+    """
+    state = cast(MultimodalAgentState, request.state)
+    media_ids = state.get('media_ids', [])
+    graph_ids = state.get('graph_ids', [])
     available_media = (
         '\n'.join(f'- {media_id}' for media_id in media_ids) if media_ids else '- None'
+    )
+    available_graphs = (
+        '\n'.join(f'- {graph_id}' for graph_id in graph_ids) if graph_ids else '- None'
     )
     return f"""\
 {SYSTEM_PROMPT}
 <available_media>
-List of IDs of available media in run time media repository:
+List of IDs of available media in the runtime media repository:
 {available_media}
 </available_media>
 <media_usage>
-- Media IDs are references to artifacts held in the runtime media repository.
+- Media IDs are internal references to artifacts in the runtime media repository — for tools only.
 - Use the exact media ID when calling a tool that consumes runtime media.
 - Never invent a media ID or provide filesystem paths.
+- Do not mention media ids in the user-facing reply (avoid phrasing like "the file csv_0 is a CSV").
 - Media generated by tools becomes available in subsequent steps.
 - To show the user any runtime media (input images, segments, or other artifacts), call
   `publish_media_for_display` with the relevant media IDs. Do not expose raw bytes or
@@ -86,4 +111,15 @@ List of IDs of available media in run time media repository:
   [descriptive label](https://published-url.example)
   Example: [segment 1 preview](https://bucket.s3.amazonaws.com/segment-1.png?...)
 </media_usage>
+<available_graphs>
+List of IDs of available graphs in the runtime graph repository:
+{available_graphs}
+</available_graphs>
+<graph_usage>
+- Graph IDs are internal references to graphs in the runtime repository — for tools only.
+- Use the exact graph ID when calling a tool that analyzes or operates on a runtime graph.
+- Never invent a graph ID. If no graph ID is listed, build a graph from CSV first or ask the user for suitable data.
+- Graphs created by tools become available in subsequent steps; new graph IDs appear in this list after those tool calls.
+- Do not mention graph ids in the user-facing reply; describe outcomes (nodes, edges, insights) in plain language.
+</graph_usage>
 """

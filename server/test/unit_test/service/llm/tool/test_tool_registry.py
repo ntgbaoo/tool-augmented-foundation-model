@@ -5,11 +5,17 @@ from unittest.mock import MagicMock, patch
 from langgraph.prebuilt.tool_node import _get_all_injected_args
 from server.src.global_config import GlobalConfig
 from server.src.service.llm.tool.definitions.audio_to_text import AudioToTextTool
+from server.src.service.llm.tool.definitions.build_graph_from_csv import (
+    BuildGraphFromCSVTool,
+)
 from server.src.service.llm.tool.definitions.classify_image import (
     EfficientNetImageClassificationTool,
 )
 from server.src.service.llm.tool.definitions.classify_image_by_label import (
     ClIPViTClassifyImageByLabelTool,
+)
+from server.src.service.llm.tool.definitions.preview_csv_media import (
+    PreviewCSVMediaTool,
 )
 from server.src.service.llm.tool.definitions.publish_media import (
     PublishMediaForDisplayTool,
@@ -148,7 +154,7 @@ def test_get_tools_returns_configured_tools(tmp_path: Path) -> None:
         _configure_tool_mocks(*mocks)
         tools = _tool_registry(models_path).get_tools()
 
-    assert len(tools) == 5
+    assert len(tools) == 7
     assert isinstance(tools[0], ImageSegmentationTool)
     assert tools[0].name == 'image_segmentation'
     assert tools[0].pretrain_models_path == models_path
@@ -163,6 +169,10 @@ def test_get_tools_returns_configured_tools(tmp_path: Path) -> None:
     assert isinstance(tools[4], EfficientNetImageClassificationTool)
     assert tools[4].name == 'classify_image'
     assert tools[4].pretrain_models_path == models_path
+    assert isinstance(tools[5], PreviewCSVMediaTool)
+    assert tools[5].name == 'preview_csv_media'
+    assert isinstance(tools[6], BuildGraphFromCSVTool)
+    assert tools[6].name == 'build_graph_from_csv'
 
 
 def test_tool_input_schema_exposes_runtime_for_injection(tmp_path: Path) -> None:

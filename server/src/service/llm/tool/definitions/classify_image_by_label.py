@@ -1,4 +1,3 @@
-import io
 import logging
 from pathlib import Path
 from typing import Any, List, Type
@@ -8,7 +7,6 @@ from huggingface_hub import snapshot_download
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
-from PIL import Image
 from pydantic import BaseModel, Field, PrivateAttr
 from server.src.dto.request.media import Media, MediaKind
 from server.src.service.llm.tool.definitions.base import (
@@ -144,7 +142,7 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         input.candidate_labels.append('others')
         device = get_device()
         self._model.to(device)
-        media: Media | None = media_repository.get_media_artifact(input.image_id)
+        media: Media | None = media_repository.get(input.image_id)
 
         if media is None:
             logging.warning(
@@ -170,7 +168,7 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
             f'{self.__class__.__name__} Starting CLIP classification for image id '
             f'{input.image_id} with labels {input.candidate_labels}.'
         )
-        image = Image.open(io.BytesIO(media.data)).convert('RGB')
+        image = media.materialize()
 
         inputs = self._processor(
             text=input.candidate_labels,

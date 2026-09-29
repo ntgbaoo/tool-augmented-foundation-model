@@ -6,6 +6,7 @@ from langchain_core.tools import ToolException
 from langgraph.types import Command
 from server.src.dto.request.media import ImageMedia
 from server.src.exception.aws_exception import S3Exception
+from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.tool.definitions.base import ToolExecutionRuntime
 from server.src.service.llm.tool.definitions.publish_media import (
     PublishMediaForDisplayTool,
@@ -26,6 +27,7 @@ def _runtime(
     runtime = MagicMock(spec=ToolExecutionRuntime)
     runtime.context = ToolRuntimeContext(
         media_repository=media_repository or RuntimeMediaRepository(),
+        graph_repository=RuntimeGraphRepository(),
         prompt_request_id=prompt_request_id,
     )
     runtime.tool_call_id = tool_call_id
@@ -49,7 +51,7 @@ def _publish_tool(
 
 def test_aexecute_publishes_media_and_returns_markdown_links() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'png-bytes'),
     )
     s3_client = MagicMock(spec=S3Client)
@@ -96,10 +98,10 @@ def test_aexecute_raises_when_media_not_found() -> None:
 
 def test_aexecute_reports_partial_failure_without_aborting_batch() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'first'),
     )
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'second'),
     )
     s3_client = MagicMock(spec=S3Client)
@@ -123,7 +125,7 @@ def test_aexecute_reports_partial_failure_without_aborting_batch() -> None:
 
 def test_execute_delegates_to_aexecute() -> None:
     media_repository = RuntimeMediaRepository()
-    media_repository.add_media_artifact(
+    media_repository.add(
         ImageMedia(content_type='image/png', data=b'png-bytes'),
     )
     tool = _publish_tool()
