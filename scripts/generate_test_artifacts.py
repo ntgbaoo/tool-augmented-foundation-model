@@ -4,7 +4,8 @@
 Creates a folder with:
   - test-speech.wav   (audio for audio_to_text)
   - test-image.png    (image for image_segmentation)
-  - test-data.csv     (csv for future tabular tools)
+  - test-data.csv     (csv for preview_csv_media / tabular prompts)
+  - test-graph.csv    (edge-list csv for build_graph_from_csv)
   - postman_payload.json (base64-encoded /prompt body)
 
 Usage:
@@ -38,6 +39,15 @@ TINY_PNG = base64.b64decode(
 
 SAMPLE_CSV = 'name,value\nhello,world\n'
 
+# Edge list for build_graph_from_csv (columns must match tool args exactly).
+SAMPLE_GRAPH_CSV = (
+    'source,target,relation\n'
+    'Alice,Bob,knows\n'
+    'Bob,Carol,knows\n'
+    'Carol,Dave,works_with\n'
+    'Alice,Dave,met_at\n'
+)
+
 
 def write_png(path: Path) -> None:
     path.write_bytes(TINY_PNG)
@@ -45,6 +55,10 @@ def write_png(path: Path) -> None:
 
 def write_csv(path: Path) -> None:
     path.write_text(SAMPLE_CSV, encoding='utf-8')
+
+
+def write_graph_csv(path: Path) -> None:
+    path.write_text(SAMPLE_GRAPH_CSV, encoding='utf-8')
 
 
 def write_tone_wav(
@@ -136,18 +150,28 @@ def main() -> int:
 
     png_path = output_dir / 'test-image.png'
     csv_path = output_dir / 'test-data.csv'
+    graph_csv_path = output_dir / 'test-graph.csv'
     wav_path = output_dir / 'test-speech.wav'
 
     write_png(png_path)
     write_csv(csv_path)
+    write_graph_csv(graph_csv_path)
     audio_source = write_speech_wav(wav_path)
     payload_path = write_postman_payload(output_dir, args.prompt)
 
     print(f'Generated artifacts in {output_dir}')
     print(f'  - {png_path.name} ({png_path.stat().st_size} bytes)')
     print(f'  - {csv_path.name} ({csv_path.stat().st_size} bytes)')
+    print(f'  - {graph_csv_path.name} ({graph_csv_path.stat().st_size} bytes)')
     print(f'  - {wav_path.name} ({wav_path.stat().st_size} bytes) [{audio_source}]')
     print(f'  - {payload_path.name}')
+    print()
+    print('Graph CSV columns: source, target, relation')
+    print('Example prompt (media order matches sorted filenames in payload):')
+    print(
+        '  Preview the graph CSV, build a runtime graph from it using columns '
+        'source, target, relation, then summarize node count.'
+    )
     print()
     print('Next steps:')
     print('  1. make infra && make server && make worker')

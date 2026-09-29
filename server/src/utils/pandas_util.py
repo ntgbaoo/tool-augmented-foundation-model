@@ -4,26 +4,42 @@ import pandas as pd
 from pydantic import PlainSerializer
 
 
-def dataframe_to_flat_comma_text(df: pd.DataFrame) -> str:
-    r"""Format a DataFrame as comma-separated text for LLM tool output.
+def _markdown_cell(value: object) -> str:
+    text = str(value).replace('|', '\\|').replace('\n', ' ').strip()
+    return text if text else ' '
 
-    The first line lists column names; each following line is one row with cell
-    values joined by commas. Values are stringified; embedded commas are not quoted.
+
+def dataframe_to_markdown_text(df: pd.DataFrame) -> str:
+    r"""Format a DataFrame as a Markdown pipe table for LLM tool output.
 
     Args:
         df (pd.DataFrame): Table to serialize (typically one paginated page).
 
     Returns:
-        str: Multi-line comma-separated representation of ``df``.
+        str: GitHub-flavored Markdown table (header, separator, rows). Column
+        headers only when there are zero rows.
     """
-    cols = ','.join(str(c) for c in df.columns)
-    lines = [cols]
-    for row in df.itertuples(index=False, name=None):
-        lines.append(','.join(str(v) for v in row))
-    return '\n'.join(lines)
+    if len(df.columns) == 0:
+        return '_Empty table (no columns)._'
 
+    headers = [_markdown_cell(col) for col in df.columns]
+    header_row = '| ' + ' | '.join(headers) + ' |'
+    separator_row = '| ' + ' | '.join('---' for _ in headers) + ' |'
+
+    if len(df) == 0:
+        return '\n'.join([header_row, separator_row])
+
+    body_rows = [
+        '| ' + ' | '.join(_markdown_cell(v) for v in row) + ' |'
+        for row in df.itertuples(index=False, name=None)
+    ]
+    return '\n'.join([header_row, separator_row, *body_rows])
+
+
+# Kept for imports/tests that still reference the old name.
+dataframe_to_flat_comma_text = dataframe_to_markdown_text
 
 PandasDataFrameText = Annotated[
     pd.DataFrame,
-    PlainSerializer(dataframe_to_flat_comma_text, return_type=str),
+    PlainSerializer(dataframe_to_markdown_text, return_type=str),
 ]

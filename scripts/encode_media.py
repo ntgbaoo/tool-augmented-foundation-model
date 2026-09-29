@@ -39,6 +39,8 @@ EXTENSION_TO_KIND: dict[str, str] = {
     '.txt': 'csv',
 }
 
+SUPPORTED_MEDIA_EXTENSIONS: frozenset[str] = frozenset(EXTENSION_TO_KIND)
+
 EXTENSION_TO_CONTENT_TYPE: dict[str, str] = {
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
@@ -101,10 +103,15 @@ def collect_files(folder: Path, output_path: Path) -> list[Path]:
         for path in sorted(folder.iterdir())
         if path.is_file()
         and not path.name.startswith('.')
+        and path.suffix.lower() in SUPPORTED_MEDIA_EXTENSIONS
         and path.resolve() != output_path.resolve()
     ]
     if not files:
-        raise ValueError(f'No files found in {folder}')
+        supported = ', '.join(sorted(SUPPORTED_MEDIA_EXTENSIONS))
+        raise ValueError(
+            f'No encodable media files found in {folder}. '
+            f'Supported extensions: {supported}',
+        )
     return files
 
 

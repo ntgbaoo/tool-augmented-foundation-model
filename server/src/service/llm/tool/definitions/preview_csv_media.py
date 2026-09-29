@@ -44,7 +44,7 @@ class PreviewCSVMediaOutput(BaseModel):
     r"""Structured tool output for one page of CSV content.
 
     The ``csv`` field holds a DataFrame in memory; JSON serialization emits
-    comma-separated column and row text via ``PandasDataFrameText``.
+    a Markdown pipe table via ``PandasDataFrameText``.
 
     Args:
         csv (PandasDataFrameText): Rows for the requested page (may be empty).
@@ -56,8 +56,8 @@ class PreviewCSVMediaOutput(BaseModel):
 
     csv: PandasDataFrameText = Field(
         description=(
-            'Paginated slice of the CSV as a DataFrame; serializes to comma-separated '
-            'text (header line plus one line per row) in tool JSON output.'
+            'Paginated slice of the CSV as a DataFrame; serializes to a Markdown pipe '
+            'table in tool JSON output.'
         ),
     )
     has_next_page: bool = Field(

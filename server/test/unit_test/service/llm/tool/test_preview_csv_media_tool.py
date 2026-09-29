@@ -49,10 +49,10 @@ def test_execute_returns_first_page_with_pagination_flags() -> None:
     payload = json.loads(message.content)
     assert payload['has_next_page'] is True
     assert payload['has_previous_page'] is False
-    assert 'name,value' in payload['csv']
-    assert 'a,1' in payload['csv']
-    assert 'b,2' in payload['csv']
-    assert 'c,3' not in payload['csv']
+    assert '| name | value |' in payload['csv']
+    assert '| a | 1 |' in payload['csv']
+    assert '| b | 2 |' in payload['csv']
+    assert '| c | 3 |' not in payload['csv']
     assert isinstance(message.artifact, PreviewCSVMediaOutput)
 
 
@@ -69,7 +69,7 @@ def test_execute_returns_empty_slice_when_page_past_end() -> None:
     payload = json.loads(result.update['messages'][0].content)
     assert payload['has_next_page'] is False
     assert payload['has_previous_page'] is True
-    assert payload['csv'] == 'name,value'
+    assert payload['csv'] == '| name | value |\n| --- | --- |'
 
 
 def test_execute_raises_when_media_id_missing() -> None:
