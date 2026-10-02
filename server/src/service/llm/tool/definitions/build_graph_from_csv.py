@@ -178,7 +178,8 @@ class BuildGraphFromCSVTool(BaseToolDefinition):
         new_graph_id = graph_repository.add(graph_modality)
 
         response = (
-            f'Built graph and added to graph runtime repository with id:{new_graph_id}'
+            f'Built graph and added to graph runtime repository with id:{new_graph_id}.'
+            f'Graph structure: {str(graph_modality)}'
         )
 
         return Command(

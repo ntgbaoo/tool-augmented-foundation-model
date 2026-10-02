@@ -14,6 +14,9 @@ from server.src.service.llm.tool.definitions.classify_image import (
 from server.src.service.llm.tool.definitions.classify_image_by_label import (
     ClIPViTClassifyImageByLabelTool,
 )
+from server.src.service.llm.tool.definitions.link_prediction import (
+    KnowledgeGraphLinkPredictionULTRATool,
+)
 from server.src.service.llm.tool.definitions.preview_csv_media import (
     PreviewCSVMediaTool,
 )
@@ -66,4 +69,7 @@ class ToolRegistry(BaseModel):
             ),
             PreviewCSVMediaTool(),
             BuildGraphFromCSVTool(),
+            KnowledgeGraphLinkPredictionULTRATool(
+                pretrain_models_path=self.pretrain_models_path,
+            ),
         ]

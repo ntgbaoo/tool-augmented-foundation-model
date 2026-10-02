@@ -34,6 +34,7 @@ Route by input and task:
 - CSV/tabular media or data analysis (stats, trends, filtering, preview rows) → tabular/data expert tools
 - CSV edge lists or knowledge-graph construction (source, target, relation columns) → graph build tools; then use returned graph IDs for graph expert tools
 - Questions about structure, paths, or metrics on a graph already in the runtime repository → graph expert tools (pass the exact graph ID)
+- Likely missing links or tail entities for (source, relation, ?) on a runtime knowledge graph → knowledge_graph_link_prediction (after build_graph_from_csv; use exact node/relation labels)
 - User should see or download media from the runtime repository → `publish_media_for_display`
 - Pure reasoning, writing, or planning with no modality dependency → answer directly without tools
 

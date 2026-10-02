@@ -14,6 +14,9 @@ from server.src.service.llm.tool.definitions.classify_image import (
 from server.src.service.llm.tool.definitions.classify_image_by_label import (
     ClIPViTClassifyImageByLabelTool,
 )
+from server.src.service.llm.tool.definitions.link_prediction import (
+    KnowledgeGraphLinkPredictionULTRATool,
+)
 from server.src.service.llm.tool.definitions.preview_csv_media import (
     PreviewCSVMediaTool,
 )
@@ -44,6 +47,14 @@ def _efficientnet_model_dir(models_path: Path) -> Path:
     model_dir = models_path / 'classify_image' / 'google--efficientnet-b0'
     model_dir.mkdir(parents=True, exist_ok=True)
     (model_dir / 'config.json').write_text('{}')
+    return model_dir
+
+
+def _ultra_model_dir(models_path: Path) -> Path:
+    model_dir = models_path / 'knowledge_graph_link_prediction' / 'mgalkin--ultra_3g'
+    model_dir.mkdir(parents=True, exist_ok=True)
+    (model_dir / 'config.json').write_text('{}')
+    (model_dir / 'model.safetensors').write_bytes(b'')
     return model_dir
 
 
@@ -102,6 +113,28 @@ def _enter_registry_tool_mocks(stack: ExitStack) -> tuple[MagicMock, ...]:
             'server.src.service.llm.tool.definitions.classify_image.get_device',
         ),
     )
+    mock_ultra_model = MagicMock()
+    mock_ultra_model.to.return_value = mock_ultra_model
+    mock_modeling = MagicMock()
+    mock_modeling.UltraConfig.from_json_file.return_value = MagicMock()
+    mock_modeling.UltraForKnowledgeGraphReasoning.return_value = mock_ultra_model
+    stack.enter_context(patch.dict('sys.modules', {'modeling': mock_modeling}))
+    stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.link_prediction.load_file',
+            return_value={},
+        ),
+    )
+    stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.link_prediction.get_device',
+        ),
+    )
+    stack.enter_context(
+        patch(
+            'server.src.service.llm.tool.definitions.link_prediction.patch_ultra_layers_for_modern_pyg',
+        ),
+    )
     return (
         mock_audio_processor_cls,
         mock_audio_model_cls,
@@ -140,6 +173,7 @@ def _seed_registry_model_dirs(models_path: Path) -> None:
     (model_dir / 'config.json').write_text('{}')
     _clip_model_dir(models_path)
     _efficientnet_model_dir(models_path)
+    _ultra_model_dir(models_path)
     sam_weights = models_path / 'image_segmentation' / 'FastSAM-s.pt'
     sam_weights.parent.mkdir(parents=True)
     sam_weights.write_bytes(b'fake-weights')
@@ -154,7 +188,7 @@ def test_get_tools_returns_configured_tools(tmp_path: Path) -> None:
         _configure_tool_mocks(*mocks)
         tools = _tool_registry(models_path).get_tools()
 
-    assert len(tools) == 7
+    assert len(tools) == 8
     assert isinstance(tools[0], ImageSegmentationTool)
     assert tools[0].name == 'image_segmentation'
     assert tools[0].pretrain_models_path == models_path
@@ -173,6 +207,9 @@ def test_get_tools_returns_configured_tools(tmp_path: Path) -> None:
     assert tools[5].name == 'preview_csv_media'
     assert isinstance(tools[6], BuildGraphFromCSVTool)
     assert tools[6].name == 'build_graph_from_csv'
+    assert isinstance(tools[7], KnowledgeGraphLinkPredictionULTRATool)
+    assert tools[7].name == 'knowledge_graph_link_prediction'
+    assert tools[7].pretrain_models_path == models_path
 
 
 def test_tool_input_schema_exposes_runtime_for_injection(tmp_path: Path) -> None:

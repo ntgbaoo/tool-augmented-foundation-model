@@ -8,6 +8,7 @@ dependencies = [
     "accelerate>=1.14.0",
     "boto3>=1.43.83",
     "celery[redis]>=5.4.0",
+    "easydict>=1.13",
     "fastapi[standard]>=0.141.1",
     "flower>=2.0.0",
     "httpx>=0.28.1",
@@ -30,6 +31,8 @@ dependencies = [
     "ruff>=0.16.1",
     "sqlalchemy>=2.0.52",
     "torch>=2.13.0",
+    "torch-geometric>=2.4.0",
+    "torch-scatter>=2.1.2",
     "torchvision>=0.28.0",
     "transformers>=5.16.1",
     "types-networkx>=3.6.1.20260911",
@@ -91,3 +94,14 @@ relative_files = true
 [tool.coverage.report]
 fail_under = 90
 show_missing = true
+
+[tool.uv.extra-build-dependencies]
+torch-scatter = ["torch"]
+
+[dependency-groups]
+ultra = []
+
+[tool.uv]
+# If PyG has no wheel for your torch, compile against installed torch:
+no-build-isolation-package = ["torch-scatter"]
+find-links = ["https://data.pyg.org/whl/torch-2.13.0+cpu.html"]
