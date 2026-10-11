@@ -1,4 +1,9 @@
-FROM python:3.12-slim
+FROM python:3.11-slim
+
+# torch-scatter has no PyG wheel for torch 2.13 CPU yet; uv builds from sdist.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends g++ \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install uv.
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
