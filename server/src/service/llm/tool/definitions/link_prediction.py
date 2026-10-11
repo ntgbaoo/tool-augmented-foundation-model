@@ -63,7 +63,7 @@ class PredictedTuple(BaseModel):
     relation: str = Field(description='Relation label from the query.')
     dst: str = Field(description='Predicted destination node label.')
     confidence_score: float = Field(
-        description='ULTRA score for this (src, relation, dst) candidate.',
+        description='ULTRA confidence score for this (src, relation, dst) candidate.',
     )
 
 
@@ -188,7 +188,9 @@ class KnowledgeGraphLinkPredictionULTRATool(BaseToolDefinition):
         scores = scores.clone()
         scores[src_node_id] = float('-inf')
 
-        topk = scores.topk(min(input.top_k, scores.numel()))
+        probs = torch.softmax(scores, dim=0)
+
+        topk = probs.topk(min(input.top_k, probs.numel()))
         predicted_tuples: list[PredictedTuple] = []
         for score, tail_id in zip(
             topk.values.tolist(), topk.indices.tolist(), strict=True
