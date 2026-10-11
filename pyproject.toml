@@ -8,6 +8,7 @@ dependencies = [
     "accelerate>=1.14.0",
     "boto3>=1.43.83",
     "celery[redis]>=5.4.0",
+    "easydict>=1.13",
     "fastapi[standard]>=0.141.1",
     "flower>=2.0.0",
     "httpx>=0.28.1",
@@ -29,8 +30,10 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "ruff>=0.16.1",
     "sqlalchemy>=2.0.52",
-    "torch>=2.13.0",
-    "torchvision>=0.28.0",
+    "torch>=2.13.0,<2.14",
+    "torch-geometric>=2.4.0",
+    "torch-scatter>=2.1.2",
+    "torchvision>=0.28.0,<0.29",
     "transformers>=5.16.1",
     "types-networkx>=3.6.1.20260911",
     "ultralytics>=8.4.130",
@@ -91,3 +94,24 @@ relative_files = true
 [tool.coverage.report]
 fail_under = 90
 show_missing = true
+
+[tool.uv.extra-build-dependencies]
+torch-scatter = ["torch"]
+
+[dependency-groups]
+ultra = []
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[tool.uv]
+# PyG index for torch 2.13 CPU (pyg_lib, etc.). torch-scatter is not published here
+# yet; Linux Docker installs g++ and builds scatter from sdist (see Dockerfile).
+find-links = ["https://data.pyg.org/whl/torch-2.13.0+cpu.html"]
+no-build-isolation-package = ["torch-scatter"]
