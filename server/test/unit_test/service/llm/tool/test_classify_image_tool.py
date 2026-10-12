@@ -48,34 +48,18 @@ def pretrain_models_path(tmp_path: Path) -> Path:
 def classify_image_tool(
     pretrain_models_path: Path,
 ) -> EfficientNetImageClassificationTool:
+    return EfficientNetImageClassificationTool(
+        pretrain_models_path=pretrain_models_path,
+    )
+
+
+@pytest.fixture
+def mock_efficientnet() -> tuple[MagicMock, MagicMock]:
     mock_processor = MagicMock()
     mock_model = MagicMock()
     mock_model.to.return_value = mock_model
     mock_model.config.id2label = {281: 'tabby, tabby cat'}
-    with (
-        patch(
-            'server.src.service.llm.tool.definitions.classify_image.AutoImageProcessor',
-        ) as mock_processor_cls,
-        patch(
-            'server.src.service.llm.tool.definitions.classify_image.AutoModelForImageClassification',
-        ) as mock_model_cls,
-        patch(
-            'server.src.service.llm.tool.definitions.classify_image.get_device',
-            return_value=torch.device('cpu'),
-        ),
-    ):
-        mock_processor_cls.from_pretrained.return_value = mock_processor
-        mock_model_cls.from_pretrained.return_value = mock_model
-        tool = EfficientNetImageClassificationTool(
-            pretrain_models_path=pretrain_models_path,
-        )
-    mock_processor_cls.from_pretrained.assert_called_once_with(
-        str(_model_dir(pretrain_models_path)),
-    )
-    mock_model_cls.from_pretrained.assert_called_once_with(
-        str(_model_dir(pretrain_models_path)),
-    )
-    return tool
+    return mock_model, mock_processor
 
 
 def _runtime(
@@ -100,7 +84,7 @@ def _mock_logits(num_classes: int, winning_index: int) -> MagicMock:
     return mock_output
 
 
-def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
+def test_load_model_weights_downloads_when_missing(tmp_path: Path) -> None:
     pretrain_models_path = tmp_path / 'pretrain_models'
     model_dir = _model_dir(pretrain_models_path)
     mock_processor = MagicMock()
@@ -124,7 +108,10 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
     ):
         mock_processor_cls.from_pretrained.return_value = mock_processor
         mock_model_cls.from_pretrained.return_value = mock_model
-        EfficientNetImageClassificationTool(pretrain_models_path=pretrain_models_path)
+        tool = EfficientNetImageClassificationTool(
+            pretrain_models_path=pretrain_models_path,
+        )
+        tool.load_model_weights()
 
     mock_download.assert_called_once_with(
         repo_id=DEFAULT_EFFICIENT_NET_MODEL_ID,
@@ -134,19 +121,30 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
 
 def test_execute_returns_classification_command(
     classify_image_tool: EfficientNetImageClassificationTool,
+    mock_efficientnet: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_efficientnet
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
     mock_inputs = MagicMock()
-    classify_image_tool._image_processor.return_value.to.return_value = mock_inputs
-    classify_image_tool._model.return_value = _mock_logits(1000, 281)
+    mock_processor.return_value.to.return_value = mock_inputs
+    mock_model.return_value = _mock_logits(1000, 281)
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.EfficientNetImageClassificationTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = classify_image_tool.execute(runtime, image_id='image_0')
 
@@ -158,28 +156,37 @@ def test_execute_returns_classification_command(
     assert isinstance(artifact, EfficientNetImageClassificationOutput)
     assert artifact.predicted_label == 'tabby, tabby cat'
     assert artifact.confidence == pytest.approx(
-        torch.softmax(classify_image_tool._model.return_value.logits, dim=-1)[
-            0, 281
-        ].item()
+        torch.softmax(mock_model.return_value.logits, dim=-1)[0, 281].item()
     )
-    classify_image_tool._image_processor.assert_called_once()
+    mock_processor.assert_called_once()
 
 
 def test_execute_resolves_id2label_with_int_keys(
     classify_image_tool: EfficientNetImageClassificationTool,
+    mock_efficientnet: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_efficientnet
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    classify_image_tool._model.config.id2label = {42: 'golden retriever'}
-    classify_image_tool._image_processor.return_value.to.return_value = MagicMock()
-    classify_image_tool._model.return_value = _mock_logits(1000, 42)
+    mock_model.config.id2label = {42: 'golden retriever'}
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.return_value = _mock_logits(1000, 42)
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.EfficientNetImageClassificationTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = classify_image_tool.execute(runtime, image_id='image_0')
 
@@ -219,18 +226,29 @@ def test_execute_raises_when_media_is_not_image(
 
 def test_run_delegates_to_execute(
     classify_image_tool: EfficientNetImageClassificationTool,
+    mock_efficientnet: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_efficientnet
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    classify_image_tool._image_processor.return_value.to.return_value = MagicMock()
-    classify_image_tool._model.return_value = _mock_logits(1000, 281)
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.return_value = _mock_logits(1000, 281)
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.EfficientNetImageClassificationTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = classify_image_tool._run(runtime, image_id='image_0')
 
@@ -239,18 +257,29 @@ def test_run_delegates_to_execute(
 
 def test_aexecute_delegates_to_execute(
     classify_image_tool: EfficientNetImageClassificationTool,
+    mock_efficientnet: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_efficientnet
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    classify_image_tool._image_processor.return_value.to.return_value = MagicMock()
-    classify_image_tool._model.return_value = _mock_logits(1000, 281)
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.return_value = _mock_logits(1000, 281)
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.EfficientNetImageClassificationTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = asyncio.run(
             classify_image_tool.aexecute(runtime, image_id='image_0'),

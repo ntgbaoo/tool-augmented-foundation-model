@@ -41,27 +41,15 @@ def pretrain_models_path(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def audio_tool(pretrain_models_path: Path) -> AudioToTextTool:
+    return AudioToTextTool(pretrain_models_path=pretrain_models_path)
+
+
+@pytest.fixture
+def mock_whisper() -> tuple[MagicMock, MagicMock]:
     mock_processor = MagicMock()
     mock_model = MagicMock()
     mock_model.to.return_value = mock_model
-    with (
-        patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.AutoProcessor'
-        ) as mock_processor_cls,
-        patch(
-            'server.src.service.llm.tool.definitions.audio_to_text.AutoModelForSpeechSeq2Seq'
-        ) as mock_model_cls,
-    ):
-        mock_processor_cls.from_pretrained.return_value = mock_processor
-        mock_model_cls.from_pretrained.return_value = mock_model
-        tool = AudioToTextTool(pretrain_models_path=pretrain_models_path)
-    mock_processor_cls.from_pretrained.assert_called_once_with(
-        str(_model_dir(pretrain_models_path))
-    )
-    mock_model_cls.from_pretrained.assert_called_once_with(
-        str(_model_dir(pretrain_models_path))
-    )
-    return tool
+    return mock_model, mock_processor
 
 
 def _runtime(
@@ -78,7 +66,7 @@ def _runtime(
     return runtime
 
 
-def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
+def test_load_model_weights_downloads_when_missing(tmp_path: Path) -> None:
     pretrain_models_path = tmp_path / 'pretrain_models'
     model_dir = _model_dir(pretrain_models_path)
     mock_processor = MagicMock()
@@ -102,7 +90,8 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
     ):
         mock_processor_cls.from_pretrained.return_value = mock_processor
         mock_model_cls.from_pretrained.return_value = mock_model
-        AudioToTextTool(pretrain_models_path=pretrain_models_path)
+        tool = AudioToTextTool(pretrain_models_path=pretrain_models_path)
+        tool.load_model_weights()
 
     mock_download.assert_called_once_with(
         repo_id=DEFAULT_AUDIO_TO_TEXT_MODEL_ID,
@@ -112,7 +101,9 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
 
 def test_execute_returns_transcription_command(
     audio_tool: AudioToTextTool,
+    mock_whisper: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_whisper
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
@@ -120,11 +111,18 @@ def test_execute_returns_transcription_command(
     runtime = _runtime(media_repository)
     waveform = np.array([0.0, 0.1, 0.2], dtype=np.float32)
     mock_inputs = MagicMock()
-    audio_tool._processor.return_value.to.return_value = mock_inputs
-    audio_tool._model.generate.return_value = torch.tensor([[1, 2, 3]])
-    audio_tool._processor.batch_decode.return_value = ['hello world']
+    mock_processor.return_value.to.return_value = mock_inputs
+    mock_model.generate.return_value = torch.tensor([[1, 2, 3]])
+    mock_processor.batch_decode.return_value = ['hello world']
 
     with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AudioToTextTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
         patch(
             'server.src.dto.request.media.AudioMedia.materialize',
             return_value=waveform,
@@ -143,7 +141,7 @@ def test_execute_returns_transcription_command(
     assert message.tool_call_id == 'call_1'
     assert isinstance(message.artifact, AudioToTextToolOutput)
     assert message.artifact.text == 'hello world'
-    audio_tool._model.generate.assert_called_once_with(**mock_inputs)
+    mock_model.generate.assert_called_once_with(**mock_inputs)
 
 
 def test_execute_rejects_invalid_input(audio_tool: AudioToTextTool) -> None:
@@ -177,17 +175,26 @@ def test_execute_raises_when_media_is_not_audio(
 
 def test_execute_raises_when_transcription_is_empty(
     audio_tool: AudioToTextTool,
+    mock_whisper: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_whisper
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
     )
     runtime = _runtime(media_repository)
-    audio_tool._processor.return_value.to.return_value = MagicMock()
-    audio_tool._model.generate.return_value = torch.tensor([[1]])
-    audio_tool._processor.batch_decode.return_value = ['']
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.generate.return_value = torch.tensor([[1]])
+    mock_processor.batch_decode.return_value = ['']
 
     with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AudioToTextTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
         patch(
             'server.src.dto.request.media.AudioMedia.materialize',
             return_value=np.array([0.0]),
@@ -201,17 +208,28 @@ def test_execute_raises_when_transcription_is_empty(
         audio_tool.execute(runtime, audio_id='audio_0')
 
 
-def test_run_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
+def test_run_delegates_to_execute(
+    audio_tool: AudioToTextTool,
+    mock_whisper: tuple[MagicMock, MagicMock],
+) -> None:
+    mock_model, mock_processor = mock_whisper
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
     )
     runtime = _runtime(media_repository)
-    audio_tool._processor.return_value.to.return_value = MagicMock()
-    audio_tool._model.generate.return_value = torch.tensor([[1]])
-    audio_tool._processor.batch_decode.return_value = ['hello']
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.generate.return_value = torch.tensor([[1]])
+    mock_processor.batch_decode.return_value = ['hello']
 
     with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AudioToTextTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
         patch(
             'server.src.dto.request.media.AudioMedia.materialize',
             return_value=np.array([0.0]),
@@ -226,17 +244,28 @@ def test_run_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
     assert isinstance(result, Command)
 
 
-def test_aexecute_delegates_to_execute(audio_tool: AudioToTextTool) -> None:
+def test_aexecute_delegates_to_execute(
+    audio_tool: AudioToTextTool,
+    mock_whisper: tuple[MagicMock, MagicMock],
+) -> None:
+    mock_model, mock_processor = mock_whisper
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav-bytes'),
     )
     runtime = _runtime(media_repository)
-    audio_tool._processor.return_value.to.return_value = MagicMock()
-    audio_tool._model.generate.return_value = torch.tensor([[1]])
-    audio_tool._processor.batch_decode.return_value = ['hello']
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.generate.return_value = torch.tensor([[1]])
+    mock_processor.batch_decode.return_value = ['hello']
 
     with (
+        patch(
+            'server.src.service.llm.tool.definitions.audio_to_text.AudioToTextTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
         patch(
             'server.src.dto.request.media.AudioMedia.materialize',
             return_value=np.array([0.0]),
