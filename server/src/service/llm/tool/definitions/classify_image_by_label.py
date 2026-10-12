@@ -7,10 +7,10 @@ from huggingface_hub import snapshot_download
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
-from pydantic import BaseModel, Field, PrivateAttr
+from pydantic import BaseModel, Field
 from server.src.dto.request.media import Media, MediaKind
 from server.src.service.llm.tool.definitions.base import (
-    BaseToolDefinition,
+    ModelWeightToolDefinition,
     RuntimeAwareToolInput,
     ToolExecutionRuntime,
 )
@@ -77,7 +77,7 @@ class ClIPViTClassifyImageByLabelOutput(BaseModel):
 DEFAULT_CLIP_VIT_IMAGE_CLASSIFICATION_MODEL_ID = 'openai/clip-vit-base-patch32'
 
 
-class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
+class ClIPViTClassifyImageByLabelTool(ModelWeightToolDefinition):
     r"""Classify one image by matching it to a supplied list of text labels (CLIP ViT-B/32).
 
     Uses zero-shot CLIP scoring — not fixed ImageNet categories. The orchestrator passes
@@ -112,28 +112,24 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         description='The path to the pretrain models directory.',
     )
 
-    _model: Any = PrivateAttr(default=None)
-    _processor: Any = PrivateAttr(default=None)
-    _weights_path: Path = PrivateAttr()
-
-    def model_post_init(self, __context: Any) -> None:
+    def load_model_weights(self) -> tuple[Any, Any]:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
         model_dir = (
             self.pretrain_models_path
             / self.name
             / DEFAULT_CLIP_VIT_IMAGE_CLASSIFICATION_MODEL_ID.replace('/', '--')
         )
-        self._weights_path = model_dir
         if not (model_dir / 'config.json').exists():
             snapshot_download(
                 repo_id=DEFAULT_CLIP_VIT_IMAGE_CLASSIFICATION_MODEL_ID,
                 local_dir=str(model_dir),
             )
         device = get_device()
-        self._processor = CLIPProcessor.from_pretrained(str(model_dir))
-        self._model = CLIPModel.from_pretrained(str(model_dir))
-        self._model.to(device)
-        self._model.eval()
+        processor = CLIPProcessor.from_pretrained(str(model_dir))
+        model: Any = CLIPModel.from_pretrained(str(model_dir))
+        model.to(device)
+        model.eval()
+        return model, processor
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
@@ -141,7 +137,6 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         input = ClIPViTClassifyImageByLabelInput.model_validate(kwargs)
         input.candidate_labels.append('others')
         device = get_device()
-        self._model.to(device)
         media: Media | None = media_repository.get(input.image_id)
 
         if media is None:
@@ -170,33 +165,35 @@ class ClIPViTClassifyImageByLabelTool(BaseToolDefinition):
         )
         image = media.materialize()
 
-        inputs = self._processor(
-            text=input.candidate_labels,
-            images=image,
-            return_tensors='pt',
-            padding=True,
-        ).to(device)
-        with torch.no_grad():
-            outputs = self._model(**inputs)
-        probs = outputs.logits_per_image.softmax(dim=1)[0]
-        best_idx = probs.argmax().item()
-        prediction = input.candidate_labels[best_idx]
+        with self.use_model_weights() as loaded:
+            model, processor = loaded
+            inputs = processor(
+                text=input.candidate_labels,
+                images=image,
+                return_tensors='pt',
+                padding=True,
+            ).to(device)
+            with torch.no_grad():
+                outputs = model(**inputs)
+            probs = outputs.logits_per_image.softmax(dim=1)[0]
+            best_idx = probs.argmax().item()
+            prediction = input.candidate_labels[best_idx]
 
-        response = f"""
-            Image {input.image_id} is predicted to be {prediction} with confidence {probs[best_idx].item()}
-        """
+            response = f"""
+                Image {input.image_id} is predicted to be {prediction} with confidence {probs[best_idx].item()}
+            """
 
-        return Command(
-            update={
-                'messages': [
-                    ToolMessage(
-                        content=response,
-                        tool_call_id=runtime.tool_call_id,
-                        artifact=ClIPViTClassifyImageByLabelOutput(
-                            predicted_label=prediction,
-                            confidence=probs[best_idx].item(),
-                        ),
-                    )
-                ],
-            }
-        )
+            return Command(
+                update={
+                    'messages': [
+                        ToolMessage(
+                            content=response,
+                            tool_call_id=runtime.tool_call_id,
+                            artifact=ClIPViTClassifyImageByLabelOutput(
+                                predicted_label=prediction,
+                                confidence=probs[best_idx].item(),
+                            ),
+                        )
+                    ],
+                }
+            )

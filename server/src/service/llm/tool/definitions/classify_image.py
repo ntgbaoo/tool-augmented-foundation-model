@@ -7,10 +7,10 @@ from huggingface_hub import snapshot_download
 from langchain_core.messages.tool import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
-from pydantic import BaseModel, Field, PrivateAttr
+from pydantic import BaseModel, Field
 from server.src.dto.request.media import Media, MediaKind
 from server.src.service.llm.tool.definitions.base import (
-    BaseToolDefinition,
+    ModelWeightToolDefinition,
     RuntimeAwareToolInput,
     ToolExecutionRuntime,
 )
@@ -64,7 +64,7 @@ class EfficientNetImageClassificationOutput(BaseModel):
     )
 
 
-class EfficientNetImageClassificationTool(BaseToolDefinition):
+class EfficientNetImageClassificationTool(ModelWeightToolDefinition):
     r"""Open-ended image classification with ImageNet EfficientNet-B0.
 
     Predicts a single ImageNet label for ``image_id`` without user-supplied
@@ -92,10 +92,7 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
         description='The path to the pretrain models directory.',
     )
 
-    _image_processor: Any = PrivateAttr(default=None)
-    _model: Any = PrivateAttr(default=None)
-
-    def model_post_init(self, __context: Any) -> None:
+    def load_model_weights(self) -> tuple[Any, Any]:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
         model_dir = (
             self.pretrain_models_path
@@ -109,10 +106,11 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
                 local_dir=str(model_dir),
             )
         device = get_device()
-        self._image_processor = AutoImageProcessor.from_pretrained(str(model_dir))
-        self._model = AutoModelForImageClassification.from_pretrained(str(model_dir))
-        self._model.to(device)
-        self._model.eval()
+        image_processor = AutoImageProcessor.from_pretrained(str(model_dir))
+        model = AutoModelForImageClassification.from_pretrained(str(model_dir))
+        model.to(device)
+        model.eval()
+        return model, image_processor
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
@@ -144,32 +142,34 @@ class EfficientNetImageClassificationTool(BaseToolDefinition):
 
         image = media.materialize()
 
-        inputs = self._image_processor(images=image, return_tensors='pt').to(device)
+        with self.use_model_weights() as loaded:
+            model, image_processor = loaded
+            inputs = image_processor(images=image, return_tensors='pt').to(device)
 
-        with torch.no_grad():
-            logits = self._model(**inputs).logits
-        probs = logits.softmax(dim=-1)[0]
-        scores, indices = probs.topk(1)
-        score, index = scores[0].item(), indices[0].item()
+            with torch.no_grad():
+                logits = model(**inputs).logits
+            probs = logits.softmax(dim=-1)[0]
+            scores, indices = probs.topk(1)
+            score, index = scores[0].item(), indices[0].item()
 
-        id_to_human_readable_label_mapping = self._model.config.id2label
-        predicted_label = id_to_human_readable_label_mapping[index]
+            id_to_human_readable_label_mapping = model.config.id2label
+            predicted_label = id_to_human_readable_label_mapping[index]
 
-        response = f"""
-            Image {input.image_id} is predicted to be {predicted_label} with confidence {score}
-        """
+            response = f"""
+                Image {input.image_id} is predicted to be {predicted_label} with confidence {score}
+            """
 
-        return Command(
-            update={
-                'messages': [
-                    ToolMessage(
-                        content=response,
-                        tool_call_id=runtime.tool_call_id,
-                        artifact=EfficientNetImageClassificationOutput(
-                            predicted_label=predicted_label,
-                            confidence=score,
-                        ),
-                    )
-                ],
-            }
-        )
+            return Command(
+                update={
+                    'messages': [
+                        ToolMessage(
+                            content=response,
+                            tool_call_id=runtime.tool_call_id,
+                            artifact=EfficientNetImageClassificationOutput(
+                                predicted_label=predicted_label,
+                                confidence=score,
+                            ),
+                        )
+                    ],
+                }
+            )

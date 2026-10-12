@@ -1,11 +1,14 @@
+import logging
 from abc import ABC, abstractmethod
-from typing import Annotated, Any, Literal
+from contextlib import contextmanager
+from typing import Annotated, Any, Iterator, Literal
 
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, InjectedToolArg
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict
 from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
+from server.src.utils.torch_util import release_torch_memory
 
 ToolExecutionRuntime = ToolRuntime[
     ToolRuntimeContext,
@@ -84,3 +87,31 @@ class BaseToolDefinition(BaseTool, ABC):
             A command to execute the tool.
         """
         return self.execute(runtime, **kwargs)
+
+
+class ModelWeightToolDefinition(BaseToolDefinition):
+    r"""Base for tools that load PyTorch (or similar) weights per invocation.
+
+    Subclasses implement ``load_model_weights`` and run inference inside
+    ``use_model_weights()`` so load and cleanup stay paired.
+    """
+
+    @abstractmethod
+    def load_model_weights(self) -> Any:
+        r"""Load model artifacts for one tool run.
+
+        Returns:
+            Any: One module, or a tuple/dict of modules and processors. Returned
+                objects should only be used inside ``use_model_weights()``.
+        """
+        ...
+
+    @contextmanager
+    def use_model_weights(self) -> Iterator[Any]:
+        r"""Load weights for this run and release GPU memory afterward."""
+        logging.info('%s loading model weights', self.__class__.__name__)
+        loaded = self.load_model_weights()
+        try:
+            yield loaded
+        finally:
+            release_torch_memory(loaded)

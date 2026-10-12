@@ -8,10 +8,10 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
 from PIL import Image
-from pydantic import BaseModel, Field, PrivateAttr
+from pydantic import BaseModel, Field
 from server.src.dto.request.media import ImageMedia, Media, MediaKind
 from server.src.service.llm.tool.definitions.base import (
-    BaseToolDefinition,
+    ModelWeightToolDefinition,
     RuntimeAwareToolInput,
     ToolExecutionRuntime,
 )
@@ -62,7 +62,7 @@ class ImageSegmentationToolOutput(BaseModel):
     )
 
 
-class ImageSegmentationTool(BaseToolDefinition):
+class ImageSegmentationTool(ModelWeightToolDefinition):
     r"""Segment an image from the runtime media repository into components.
 
     Uses FastSAM on the image referenced by ``image_id``. Returns up to ``top_k``
@@ -83,24 +83,17 @@ class ImageSegmentationTool(BaseToolDefinition):
         description='The path to the pretrain models directory.',
     )
 
-    _model: Any = PrivateAttr(default=None)
-    _weights_path: Path = PrivateAttr()
-
-    def model_post_init(self, __context: Any) -> None:
+    def load_model_weights(self) -> Any:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
         weights_path = self.pretrain_models_path / self.name / DEFAULT_FASTSAM_MODEL_ID
-        self._weights_path = weights_path
         if not weights_path.exists():
             attempt_download_asset(weights_path.resolve())
-        self._model = FastSAM(str(weights_path))
+        return FastSAM(str(weights_path))
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
-        # 1. Input validation
         media_repository = runtime.context.media_repository
         input = ImageSegmentationToolInput.model_validate(kwargs)
-        device = get_device()
-        self._model.to(device)
         media: Media | None = media_repository.get(input.image_id)
 
         if media is None:
@@ -127,92 +120,94 @@ class ImageSegmentationTool(BaseToolDefinition):
             f'{self.__class__.__name__} Starting segmentation for image id '
             f'{input.image_id} with top_k={input.top_k}.'
         )
-        # 2. Segment the image
+        device = get_device()
         image = media.materialize()
         image_array = np.array(image)
-        batch_results = self._model(
-            image_array,
-            device=device,
-            retina_masks=True,
-            imgsz=1024,
-            conf=MIN_CONFIDENT_SCORE,
-            iou=0.9,
-            verbose=False,
-        )
 
-        segments = batch_results[0]
-
-        if segments.masks is not None:
-            masks = segments.masks.data.cpu().numpy().astype(bool)
-            boxes = segments.boxes.xyxy.cpu().numpy().astype(int)
-            scores = segments.boxes.conf.cpu().numpy().astype(float)
-
-            keep = np.argsort(scores)[::-1][: input.top_k]
-        else:
-            keep = np.empty(0, dtype=int)
-
-        if len(keep) == 0 or not keep.any():
-            logging.warning(
-                f'{self.__class__.__name__} No segments found for image id {input.image_id}.'
+        with self.use_model_weights() as model:
+            model.to(device)
+            batch_results = model(
+                image_array,
+                device=device,
+                retina_masks=True,
+                imgsz=1024,
+                conf=MIN_CONFIDENT_SCORE,
+                iou=0.9,
+                verbose=False,
             )
+
+            segments = batch_results[0]
+
+            if segments.masks is not None:
+                masks = segments.masks.data.cpu().numpy().astype(bool)
+                boxes = segments.boxes.xyxy.cpu().numpy().astype(int)
+                scores = segments.boxes.conf.cpu().numpy().astype(float)
+
+                keep = np.argsort(scores)[::-1][: input.top_k]
+            else:
+                keep = np.empty(0, dtype=int)
+
+            if len(keep) == 0 or not keep.any():
+                logging.warning(
+                    f'{self.__class__.__name__} No segments found for image id {input.image_id}.'
+                )
+                return Command(
+                    update={
+                        'messages': [
+                            ToolMessage(
+                                content=f'No segments found.',
+                                tool_call_id=runtime.tool_call_id,
+                            )
+                        ],
+                    }
+                )
+
+            masks = masks[keep]
+            boxes = boxes[keep]
+            scores = scores[keep]
+
+            results = []
+            new_media_ids = []
+            response = f"""
+            Image segmented successfully. There are {len(masks)} segments returned.
+
+            The segments are:
+            """
+
+            for mask, box, score in zip(masks, boxes, scores):
+                rgba = np.dstack([image_array, (mask * 255).astype(np.uint8)])
+                x1, y1, x2, y2 = box
+                cutout = rgba[y1:y2, x1:x2]
+
+                buffer = io.BytesIO()
+                Image.fromarray(cutout, mode='RGBA').save(buffer, format='PNG')
+                segment_media = ImageMedia(
+                    content_type='image/png',
+                    data=buffer.getvalue(),
+                )
+
+                media_id = media_repository.add(segment_media)
+                new_media_ids.append(media_id)
+
+                results.append(
+                    SegmentedImage(
+                        image=segment_media,
+                        scores=score,
+                    )
+                )
+                response += f"""
+                - Segment with image id {media_id} and confidence {score}
+                """
+
             return Command(
                 update={
+                    'media_ids': new_media_ids,
                     'messages': [
                         ToolMessage(
-                            content=f'No segments found.',
+                            content=response,
                             tool_call_id=runtime.tool_call_id,
+                            artifact=ImageSegmentationToolOutput(components=results),
                         )
                     ],
                 }
             )
-
-        masks = masks[keep]
-        boxes = boxes[keep]
-        scores = scores[keep]
-
-        # 3. Preparing the output
-        results = []
-        new_media_ids = []
-        response = f"""
-        Image segmented successfully. There are {len(masks)} segments returned.
-
-        The segments are:
-        """
-
-        for mask, box, score in zip(masks, boxes, scores):
-            rgba = np.dstack([image_array, (mask * 255).astype(np.uint8)])
-            x1, y1, x2, y2 = box
-            cutout = rgba[y1:y2, x1:x2]
-
-            buffer = io.BytesIO()
-            Image.fromarray(cutout, mode='RGBA').save(buffer, format='PNG')
-            media = ImageMedia(
-                content_type='image/png',
-                data=buffer.getvalue(),
-            )
-
-            media_id = media_repository.add(media)
-            new_media_ids.append(media_id)
-
-            results.append(
-                SegmentedImage(
-                    image=media,
-                    scores=score,
-                )
-            )
-            response += f"""
-            - Segment with image id {media_id} and confidence {score}
-            """
-
-        return Command(
-            update={
-                'media_ids': new_media_ids,
-                'messages': [
-                    ToolMessage(
-                        content=response,
-                        tool_call_id=runtime.tool_call_id,
-                        artifact=ImageSegmentationToolOutput(components=results),
-                    )
-                ],
-            }
-        )

@@ -46,33 +46,15 @@ def pretrain_models_path(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def clip_tool(pretrain_models_path: Path) -> ClIPViTClassifyImageByLabelTool:
+    return ClIPViTClassifyImageByLabelTool(pretrain_models_path=pretrain_models_path)
+
+
+@pytest.fixture
+def mock_clip() -> tuple[MagicMock, MagicMock]:
     mock_processor = MagicMock()
     mock_model = MagicMock()
     mock_model.to.return_value = mock_model
-    with (
-        patch(
-            'server.src.service.llm.tool.definitions.classify_image_by_label.CLIPProcessor'
-        ) as mock_processor_cls,
-        patch(
-            'server.src.service.llm.tool.definitions.classify_image_by_label.CLIPModel'
-        ) as mock_model_cls,
-        patch(
-            'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
-            return_value=torch.device('cpu'),
-        ),
-    ):
-        mock_processor_cls.from_pretrained.return_value = mock_processor
-        mock_model_cls.from_pretrained.return_value = mock_model
-        tool = ClIPViTClassifyImageByLabelTool(
-            pretrain_models_path=pretrain_models_path,
-        )
-    mock_processor_cls.from_pretrained.assert_called_once_with(
-        str(_model_dir(pretrain_models_path)),
-    )
-    mock_model_cls.from_pretrained.assert_called_once_with(
-        str(_model_dir(pretrain_models_path)),
-    )
-    return tool
+    return mock_model, mock_processor
 
 
 def _runtime(
@@ -95,7 +77,7 @@ def _mock_clip_outputs(logits: list[float]) -> MagicMock:
     return mock_outputs
 
 
-def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
+def test_load_model_weights_downloads_when_missing(tmp_path: Path) -> None:
     pretrain_models_path = tmp_path / 'pretrain_models'
     model_dir = _model_dir(pretrain_models_path)
     mock_processor = MagicMock()
@@ -119,7 +101,10 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
     ):
         mock_processor_cls.from_pretrained.return_value = mock_processor
         mock_model_cls.from_pretrained.return_value = mock_model
-        ClIPViTClassifyImageByLabelTool(pretrain_models_path=pretrain_models_path)
+        tool = ClIPViTClassifyImageByLabelTool(
+            pretrain_models_path=pretrain_models_path
+        )
+        tool.load_model_weights()
 
     mock_download.assert_called_once_with(
         repo_id=DEFAULT_CLIP_VIT_IMAGE_CLASSIFICATION_MODEL_ID,
@@ -129,19 +114,30 @@ def test_model_post_init_downloads_weights_when_missing(tmp_path: Path) -> None:
 
 def test_execute_returns_classification_command(
     clip_tool: ClIPViTClassifyImageByLabelTool,
+    mock_clip: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_clip
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
     mock_inputs = MagicMock()
-    clip_tool._processor.return_value.to.return_value = mock_inputs
-    clip_tool._model.return_value = _mock_clip_outputs([2.0, 0.5, 0.1])
+    mock_processor.return_value.to.return_value = mock_inputs
+    mock_model.return_value = _mock_clip_outputs([2.0, 0.5, 0.1])
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.ClIPViTClassifyImageByLabelTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = clip_tool.execute(
             runtime,
@@ -156,25 +152,36 @@ def test_execute_returns_classification_command(
     artifact = message.artifact
     assert isinstance(artifact, ClIPViTClassifyImageByLabelOutput)
     assert artifact.predicted_label == 'cat'
-    clip_tool._processor.assert_called_once()
-    call_kwargs = clip_tool._processor.call_args.kwargs
+    mock_processor.assert_called_once()
+    call_kwargs = mock_processor.call_args.kwargs
     assert call_kwargs['text'] == ['cat', 'dog', 'others']
 
 
 def test_execute_can_predict_others_fallback(
     clip_tool: ClIPViTClassifyImageByLabelTool,
+    mock_clip: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_clip
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    clip_tool._processor.return_value.to.return_value = MagicMock()
-    clip_tool._model.return_value = _mock_clip_outputs([0.1, 0.2, 3.0])
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.return_value = _mock_clip_outputs([0.1, 0.2, 3.0])
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.ClIPViTClassifyImageByLabelTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = clip_tool.execute(
             runtime,
@@ -230,18 +237,29 @@ def test_execute_raises_when_media_is_not_image(
 
 def test_run_delegates_to_execute(
     clip_tool: ClIPViTClassifyImageByLabelTool,
+    mock_clip: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_clip
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    clip_tool._processor.return_value.to.return_value = MagicMock()
-    clip_tool._model.return_value = _mock_clip_outputs([1.0, 0.0, 0.0])
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.return_value = _mock_clip_outputs([1.0, 0.0, 0.0])
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.ClIPViTClassifyImageByLabelTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = clip_tool._run(
             runtime,
@@ -254,7 +272,9 @@ def test_run_delegates_to_execute(
 
 def test_aexecute_delegates_to_execute(
     clip_tool: ClIPViTClassifyImageByLabelTool,
+    mock_clip: tuple[MagicMock, MagicMock],
 ) -> None:
+    mock_model, mock_processor = mock_clip
     media_repository = RuntimeMediaRepository()
     media_repository.add(
         AudioMedia(content_type='audio/wav', data=b'wav'),
@@ -263,12 +283,21 @@ def test_aexecute_delegates_to_execute(
         ImageMedia(content_type='image/png', data=TINY_PNG),
     )
     runtime = _runtime(media_repository)
-    clip_tool._processor.return_value.to.return_value = MagicMock()
-    clip_tool._model.return_value = _mock_clip_outputs([0.0, 1.0, 0.0])
+    mock_processor.return_value.to.return_value = MagicMock()
+    mock_model.return_value = _mock_clip_outputs([0.0, 1.0, 0.0])
 
-    with patch(
-        'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
-        return_value=torch.device('cpu'),
+    with (
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.ClIPViTClassifyImageByLabelTool.load_model_weights',
+            return_value=(mock_model, mock_processor),
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.base.release_torch_memory',
+        ),
+        patch(
+            'server.src.service.llm.tool.definitions.classify_image_by_label.get_device',
+            return_value=torch.device('cpu'),
+        ),
     ):
         result = asyncio.run(
             clip_tool.aexecute(

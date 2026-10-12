@@ -6,10 +6,10 @@ from huggingface_hub import snapshot_download
 from langchain_core.messages.tool import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
-from pydantic import BaseModel, Field, PrivateAttr
+from pydantic import BaseModel, Field
 from server.src.dto.request.media import MediaKind
 from server.src.service.llm.tool.definitions.base import (
-    BaseToolDefinition,
+    ModelWeightToolDefinition,
     RuntimeAwareToolInput,
     ToolExecutionRuntime,
 )
@@ -46,12 +46,11 @@ class AudioToTextToolOutput(BaseModel):
 DEFAULT_AUDIO_TO_TEXT_MODEL_ID = 'openai/whisper-tiny'
 
 
-class AudioToTextTool(BaseToolDefinition):
+class AudioToTextTool(ModelWeightToolDefinition):
     r"""Transcribe speech from an audio artifact in the runtime media repository.
 
-    Uses Whisper on the audio referenced by ``audio_id``. Downloads model weights
-    under ``pretrain_models_path`` on first initialization and returns transcribed
-    text as tool output.
+    Uses Whisper on the audio referenced by ``audio_id``. Downloads weights under
+    ``pretrain_models_path`` when the tool runs and returns transcribed text.
 
     Args:
         pretrain_models_path (Path): Directory containing downloaded Whisper weights.
@@ -71,11 +70,7 @@ class AudioToTextTool(BaseToolDefinition):
         description='The path to the pretrain models directory.',
     )
 
-    _model: Any = PrivateAttr(default=None)
-    _weights_path: Path = PrivateAttr()
-    _processor: Any = PrivateAttr(default=None)
-
-    def model_post_init(self, __context: Any) -> None:
+    def load_model_weights(self) -> tuple[Any, Any]:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
         # HF repo ids contain "/" — use a safe dir name under pretrain_models_path
         model_dir = (
@@ -83,7 +78,6 @@ class AudioToTextTool(BaseToolDefinition):
             / self.name
             / DEFAULT_AUDIO_TO_TEXT_MODEL_ID.replace('/', '--')
         )
-        self._weights_path = model_dir
         # Download once if not cached locally (check a marker file, not just the dir)
         if not (model_dir / 'config.json').exists():
             snapshot_download(
@@ -91,11 +85,10 @@ class AudioToTextTool(BaseToolDefinition):
                 local_dir=str(model_dir),
             )
         device = get_device()
-        self._processor = AutoProcessor.from_pretrained(str(model_dir))
-        self._model = AutoModelForSpeechSeq2Seq.from_pretrained(str(model_dir)).to(
-            device
-        )
-        self._model.eval()
+        processor = AutoProcessor.from_pretrained(str(model_dir))
+        model = AutoModelForSpeechSeq2Seq.from_pretrained(str(model_dir)).to(device)
+        model.eval()
+        return model, processor
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         logging.info(f'{self.__class__.__name__} executing with input: {kwargs}')
@@ -122,33 +115,35 @@ class AudioToTextTool(BaseToolDefinition):
                 f'Media with id {input.audio_id} is not an audio.'
                 f'Please select an audio from this list: {media_repository.get_media_ids_by_kind(MediaKind.AUDIO)}'
             )
-
-        logging.info(
-            f'{self.__class__.__name__} Starting processing audio id {input.audio_id}.'
-        )
-        audio = media.materialize()
-        inputs = self._processor(audio, sampling_rate=16000, return_tensors='pt').to(
-            get_device()
-        )
-        predicted_ids = self._model.generate(**inputs)
-
-        text = self._processor.batch_decode(predicted_ids, skip_special_tokens=True)[0]
-
-        if text is None or len(text) == 0:
-            logging.error(
-                f'{self.__class__.__name__} Fail to translate audio id {input.audio_id} '
-                'to text. Returned text is None or empty.'
+        with self.use_model_weights() as loaded:
+            model, processor = loaded
+            logging.info(
+                f'{self.__class__.__name__} Starting processing audio id {input.audio_id}.'
             )
-            raise ToolException('Fail to translate audio to text. Please try again.')
+            audio = media.materialize()
+            inputs = processor(audio, sampling_rate=16000, return_tensors='pt').to(
+                get_device()
+            )
+            predicted_ids = model.generate(**inputs)
+            text = processor.batch_decode(predicted_ids, skip_special_tokens=True)[0]
 
-        return Command(
-            update={
-                'messages': [
-                    ToolMessage(
-                        content=text,
-                        tool_call_id=runtime.tool_call_id,
-                        artifact=AudioToTextToolOutput(text=text),
-                    )
-                ],
-            }
-        )
+            if text is None or len(text) == 0:
+                logging.error(
+                    f'{self.__class__.__name__} Fail to translate audio id {input.audio_id} '
+                    'to text. Returned text is None or empty.'
+                )
+                raise ToolException(
+                    'Fail to translate audio to text. Please try again.'
+                )
+
+            return Command(
+                update={
+                    'messages': [
+                        ToolMessage(
+                            content=text,
+                            tool_call_id=runtime.tool_call_id,
+                            artifact=AudioToTextToolOutput(text=text),
+                        )
+                    ],
+                }
+            )

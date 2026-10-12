@@ -8,11 +8,11 @@ from huggingface_hub import snapshot_download
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
-from pydantic import BaseModel, Field, PrivateAttr
+from pydantic import BaseModel, Field
 from safetensors.torch import load_file
 from server.src.dto.runtime.graph_modality import GraphModality
 from server.src.service.llm.tool.definitions.base import (
-    BaseToolDefinition,
+    ModelWeightToolDefinition,
     RuntimeAwareToolInput,
     ToolExecutionRuntime,
 )
@@ -75,7 +75,7 @@ class KnowledgeGraphLinkPredictionULTRAOutput(BaseModel):
     )
 
 
-class KnowledgeGraphLinkPredictionULTRATool(BaseToolDefinition):
+class KnowledgeGraphLinkPredictionULTRATool(ModelWeightToolDefinition):
     r"""Zero-shot knowledge-graph link prediction with ULTRA (mgalkin/ultra_3g).
 
     Scores all candidate tail nodes for a fixed (source, relation) query on a graph
@@ -101,18 +101,13 @@ class KnowledgeGraphLinkPredictionULTRATool(BaseToolDefinition):
         description='The path to the pretrain models directory.',
     )
 
-    _ultra_dir: Any = PrivateAttr(default=None)
-    _model: Any = PrivateAttr(default=None)
-    _device: torch.device | None = PrivateAttr(default=None)
-
-    def model_post_init(self, __context: Any) -> None:
+    def load_model_weights(self) -> Any:
         self.pretrain_models_path.mkdir(parents=True, exist_ok=True)
         model_dir = (
             self.pretrain_models_path
             / self.name
             / DEFAULT_ULTRA_MODEL_ID.replace('/', '--')
         )
-        self._ultra_dir = model_dir
         if not (model_dir / 'config.json').exists():
             snapshot_download(
                 repo_id=DEFAULT_ULTRA_MODEL_ID,
@@ -134,8 +129,7 @@ class KnowledgeGraphLinkPredictionULTRATool(BaseToolDefinition):
         model.load_state_dict(state, strict=True)
         model.to(device)
         model.eval()
-        self._model = model
-        self._device = device
+        return model
 
     def execute(self, runtime: ToolExecutionRuntime, **kwargs: Any) -> Command:
         input = KnowledgeGraphLinkPredictionULTRAInput.model_validate(kwargs)
@@ -174,52 +168,52 @@ class KnowledgeGraphLinkPredictionULTRATool(BaseToolDefinition):
             )
 
         device = get_device()
-        if self._device != device:
-            self._model.to(device)
-            self._device = device
 
-        data = self._prepare_ultra_data(graph_modality)
-        scores = self._predict_tail_scores(
-            data,
-            src_node_id,
-            relation_id,
-            device,
-        )
-        scores = scores.clone()
-        scores[src_node_id] = float('-inf')
+        with self.use_model_weights() as model:
+            model.to(device)
+            data = self._prepare_ultra_data(graph_modality)
+            scores = self._predict_tail_scores(
+                model,
+                data,
+                src_node_id,
+                relation_id,
+                device,
+            )
+            scores = scores.clone()
+            scores[src_node_id] = float('-inf')
 
-        probs = torch.softmax(scores, dim=0)
+            probs = torch.softmax(scores, dim=0)
 
-        topk = probs.topk(min(input.top_k, probs.numel()))
-        predicted_tuples: list[PredictedTuple] = []
-        for score, tail_id in zip(
-            topk.values.tolist(), topk.indices.tolist(), strict=True
-        ):
-            label = graph_modality.node_idx_map[tail_id]
-            predicted_tuples.append(
-                PredictedTuple(
-                    src=input.request_src_label,
-                    relation=input.request_relation_label,
-                    dst=label,
-                    confidence_score=score,
+            topk = probs.topk(min(input.top_k, probs.numel()))
+            predicted_tuples: list[PredictedTuple] = []
+            for score, tail_id in zip(
+                topk.values.tolist(), topk.indices.tolist(), strict=True
+            ):
+                label = graph_modality.node_idx_map[tail_id]
+                predicted_tuples.append(
+                    PredictedTuple(
+                        src=input.request_src_label,
+                        relation=input.request_relation_label,
+                        dst=label,
+                        confidence_score=score,
+                    )
                 )
+
+            output = KnowledgeGraphLinkPredictionULTRAOutput(
+                predicted_tuples=predicted_tuples,
             )
 
-        output = KnowledgeGraphLinkPredictionULTRAOutput(
-            predicted_tuples=predicted_tuples,
-        )
-
-        return Command(
-            update={
-                'messages': [
-                    ToolMessage(
-                        content=output.model_dump_json(),
-                        tool_call_id=runtime.tool_call_id,
-                        artifact=output,
-                    )
-                ],
-            },
-        )
+            return Command(
+                update={
+                    'messages': [
+                        ToolMessage(
+                            content=output.model_dump_json(),
+                            tool_call_id=runtime.tool_call_id,
+                            artifact=output,
+                        )
+                    ],
+                },
+            )
 
     def _prepare_ultra_data(self, graph: GraphModality) -> Data:
         from ultra.tasks import build_relation_graph  # type: ignore[import-not-found]
@@ -247,6 +241,7 @@ class KnowledgeGraphLinkPredictionULTRATool(BaseToolDefinition):
     @torch.no_grad()
     def _predict_tail_scores(
         self,
+        model: Any,
         data: Data,
         head_id: int,
         relation_id: int,
@@ -256,11 +251,11 @@ class KnowledgeGraphLinkPredictionULTRATool(BaseToolDefinition):
         from ultra import tasks  # type: ignore[import-not-found]
 
         data = data.to(device)
-        self._model.eval()
+        model.eval()
 
         batch = torch.tensor([[head_id, 0, relation_id]], device=device)
         t_batch, _h_batch = tasks.all_negative(data, batch)
-        scores = self._model(data, t_batch)
+        scores = model(data, t_batch)
         return scores[0]
 
 
