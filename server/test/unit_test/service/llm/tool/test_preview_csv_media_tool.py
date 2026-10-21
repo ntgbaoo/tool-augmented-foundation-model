@@ -15,6 +15,7 @@ from server.src.service.llm.tool.runtime import ToolRuntimeContext
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
+from server.test.unit_test.service.llm.tool.constants import TOOL_REASON
 
 CSV_BYTES = b'name,value\n' + b'a,1\n' + b'b,2\n' + b'c,3\n'
 
@@ -41,7 +42,7 @@ def test_execute_returns_first_page_with_pagination_flags() -> None:
     tool = PreviewCSVMediaTool(page_rows_cap=2)
     runtime = _runtime(media_repository)
 
-    result = tool.execute(runtime, media_id='csv_0', page=1)
+    result = tool.execute(runtime, reason=TOOL_REASON, media_id='csv_0', page=1)
 
     assert isinstance(result, Command)
     assert result.update is not None
@@ -64,7 +65,7 @@ def test_execute_returns_empty_slice_when_page_past_end() -> None:
     tool = PreviewCSVMediaTool(page_rows_cap=2)
     runtime = _runtime(media_repository)
 
-    result = tool.execute(runtime, media_id='csv_0', page=10)
+    result = tool.execute(runtime, reason=TOOL_REASON, media_id='csv_0', page=10)
 
     payload = json.loads(result.update['messages'][0].content)
     assert payload['has_next_page'] is False
@@ -77,7 +78,7 @@ def test_execute_raises_when_media_id_missing() -> None:
     runtime = _runtime()
 
     with pytest.raises(ToolException, match='not found in media repository'):
-        tool.execute(runtime, media_id='csv_0', page=1)
+        tool.execute(runtime, reason=TOOL_REASON, media_id='csv_0', page=1)
 
 
 def test_execute_raises_when_media_is_not_csv() -> None:
@@ -89,4 +90,4 @@ def test_execute_raises_when_media_is_not_csv() -> None:
     runtime = _runtime(media_repository)
 
     with pytest.raises(ToolException, match='is not a CSV'):
-        tool.execute(runtime, media_id='image_0', page=1)
+        tool.execute(runtime, reason=TOOL_REASON, media_id='image_0', page=1)

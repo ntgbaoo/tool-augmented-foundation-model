@@ -5,6 +5,10 @@ from uuid import uuid4
 import pytest
 from server.src.dto.request.media import ImageMedia, MediaKind
 from server.src.dto.request.prompt_request import PromptRequest
+from server.src.dto.response.prompt_streaming_response import (
+    PromptStreamEventType,
+    ResponseDeltaEvent,
+)
 from server.src.exception.postgres_exception import PostgresException
 from server.src.model.prompt_model import PromptRequestStatus
 from server.src.service.postgres.prompt_repository import PromptRepositoryPostgres
@@ -29,6 +33,18 @@ def _sample_media_row(prompt_request_id: str) -> dict:
         'content_type': 'image/png',
         'data': b'png-bytes',
         'kind': MediaKind.IMAGE.value,
+        'created_at': datetime.now(timezone.utc),
+    }
+
+
+def _sample_event_row(prompt_request_id: str) -> dict:
+    return {
+        'prompt_request_id': prompt_request_id,
+        'seq': 1,
+        'event': {
+            'event_type': PromptStreamEventType.RESPONSE_DELTA.value,
+            'response_delta': 'hello',
+        },
         'created_at': datetime.now(timezone.utc),
     }
 
@@ -183,3 +199,71 @@ def test_update_prompt_request_status_executes_update(
     _, params = postgres_client.execute.call_args.args
     assert params['prompt_request_id'] == prompt_request_id
     assert params['status'] == PromptRequestStatus.COMPLETED
+
+
+def test_add_prompt_event_returns_model_with_seq(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    prompt_request_id = str(uuid4())
+    now = datetime.now(timezone.utc)
+    postgres_client.execute_and_fetch_one.return_value = {
+        'created_at': now,
+        'seq': 2,
+    }
+    event = ResponseDeltaEvent(
+        event_type=PromptStreamEventType.RESPONSE_DELTA,
+        response_delta='chunk',
+    )
+
+    model = repository.add_prompt_event(
+        prompt_request_id=prompt_request_id,
+        event=event,
+    )
+
+    assert model.prompt_request_id == prompt_request_id
+    assert model.seq == 2
+    assert model.event == event
+    assert model.created_at == now
+
+
+def test_add_prompt_event_raises_when_insert_returns_no_row(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    postgres_client.execute_and_fetch_one.return_value = None
+    event = ResponseDeltaEvent(
+        event_type=PromptStreamEventType.RESPONSE_DELTA,
+        response_delta='chunk',
+    )
+
+    with pytest.raises(RuntimeError, match='Failed to persist prompt event'):
+        repository.add_prompt_event(
+            prompt_request_id=str(uuid4()),
+            event=event,
+        )
+
+
+def test_get_all_prompt_events_returns_models(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    prompt_request_id = str(uuid4())
+    row = _sample_event_row(prompt_request_id)
+    postgres_client.execute_and_fetch_all.return_value = [row]
+
+    models = repository.get_all_prompt_events(prompt_request_id)
+
+    assert len(models) == 1
+    assert models[0].seq == row['seq']
+    assert models[0].event.response_delta == 'hello'
+
+
+def test_get_all_prompt_events_raises_postgres_exception_when_rows_missing(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    postgres_client.execute_and_fetch_all.return_value = None
+
+    with pytest.raises(PostgresException, match='Failed to load prompt events'):
+        repository.get_all_prompt_events(str(uuid4()))

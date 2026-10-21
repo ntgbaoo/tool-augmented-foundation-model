@@ -2,9 +2,13 @@ import logging
 from typing import List
 
 from server.src.dto.request.prompt_request import PromptRequest
+from server.src.dto.response.prompt_streaming_response import (
+    PromptStreamingEventResponse,
+)
 from server.src.exception.postgres_exception import PostgresException
 from server.src.model.media_model import MediaModel
 from server.src.model.prompt_model import (
+    PromptEventModel,
     PromptRequestModel,
     PromptRequestStatus,
     PromptResponseModel,
@@ -130,3 +134,61 @@ class PromptRepositoryPostgres(PromptRepositoryBase):
             sql,
             params,
         )
+
+    def add_prompt_event(
+        self, prompt_request_id: str, event: PromptStreamingEventResponse
+    ) -> PromptEventModel:
+        """See ``PromptRepositoryBase.add_prompt_event``."""
+        prompt_event_sql = """
+            INSERT INTO prompt_event (prompt_request_id, seq, event)
+            VALUES (
+                :prompt_request_id,
+                (
+                    SELECT COALESCE(MAX(seq), 0) + 1
+                    FROM prompt_event
+                    WHERE prompt_request_id = :prompt_request_id
+                ),
+                CAST(:event AS JSONB)
+            )
+            RETURNING created_at, seq
+        """
+        prompt_event_params = {
+            'prompt_request_id': prompt_request_id,
+            'event': event.model_dump_json(),
+        }
+        row = self._postgres_client.execute_and_fetch_one(
+            prompt_event_sql, prompt_event_params
+        )
+        if row is None:
+            raise RuntimeError('Failed to persist prompt event')
+        return PromptEventModel(
+            prompt_request_id=prompt_request_id,
+            event=event,
+            created_at=row['created_at'],
+            seq=row['seq'],
+        )
+
+    def get_all_prompt_events(self, prompt_request_id: str) -> List[PromptEventModel]:
+        """See ``PromptRepositoryBase.get_all_prompt_events``."""
+        sql = """
+            SELECT prompt_request_id,
+                   seq,
+                   event,
+                   created_at
+              FROM prompt_event
+             WHERE prompt_request_id = :prompt_request_id
+             ORDER BY seq ASC
+        """
+        params = {
+            'prompt_request_id': prompt_request_id,
+        }
+        rows = self._postgres_client.execute_and_fetch_all(
+            sql,
+            params,
+        )
+        if rows is None:
+            raise PostgresException(
+                f'PromptRepositoryPostgres: Failed to load prompt events '
+                f'for request {prompt_request_id}',
+            )
+        return [PromptEventModel.model_validate(row) for row in rows]

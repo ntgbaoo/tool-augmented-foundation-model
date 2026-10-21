@@ -17,6 +17,7 @@ from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
 from server.src.service.media_artifacts.s3 import S3Client
+from server.test.unit_test.service.llm.tool.constants import TOOL_REASON
 
 
 def _runtime(
@@ -59,7 +60,9 @@ def test_aexecute_publishes_media_and_returns_markdown_links() -> None:
     tool = _publish_tool(s3_client=s3_client)
     runtime = _runtime(media_repository, prompt_request_id='req-42')
 
-    result = asyncio.run(tool.aexecute(runtime, media_ids=['image_0']))
+    result = asyncio.run(
+        tool.aexecute(runtime, reason=TOOL_REASON, media_ids=['image_0'])
+    )
 
     assert isinstance(result, Command)
     assert result.update is not None
@@ -85,7 +88,7 @@ def test_aexecute_raises_when_media_ids_empty() -> None:
     runtime = _runtime()
 
     with pytest.raises(ToolException, match='No media_ids provided'):
-        asyncio.run(tool.aexecute(runtime, media_ids=[]))
+        asyncio.run(tool.aexecute(runtime, reason=TOOL_REASON, media_ids=[]))
 
 
 def test_aexecute_raises_when_media_not_found() -> None:
@@ -93,7 +96,7 @@ def test_aexecute_raises_when_media_not_found() -> None:
     runtime = _runtime(RuntimeMediaRepository())
 
     with pytest.raises(ToolException, match='missing does NOT exist'):
-        asyncio.run(tool.aexecute(runtime, media_ids=['missing']))
+        asyncio.run(tool.aexecute(runtime, reason=TOOL_REASON, media_ids=['missing']))
 
 
 def test_aexecute_reports_partial_failure_without_aborting_batch() -> None:
@@ -115,7 +118,9 @@ def test_aexecute_reports_partial_failure_without_aborting_batch() -> None:
     tool = _publish_tool(s3_client=s3_client)
     runtime = _runtime(media_repository)
 
-    result = asyncio.run(tool.aexecute(runtime, media_ids=['image_0', 'image_1']))
+    result = asyncio.run(
+        tool.aexecute(runtime, reason=TOOL_REASON, media_ids=['image_0', 'image_1'])
+    )
 
     assert result.update['published_media_urls'] == ['https://example.com/ok?sig=1']
     message = result.update['messages'][0]
@@ -131,7 +136,7 @@ def test_execute_delegates_to_aexecute() -> None:
     tool = _publish_tool()
     runtime = _runtime(media_repository)
 
-    result = tool.execute(runtime, media_ids=['image_0'])
+    result = tool.execute(runtime, reason=TOOL_REASON, media_ids=['image_0'])
 
     assert isinstance(result, Command)
     assert result.update['published_media_urls']

@@ -22,6 +22,7 @@ from server.src.service.llm.tool.runtime import ToolRuntimeContext
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
+from server.test.unit_test.service.llm.tool.constants import TOOL_REASON
 
 TINY_PNG = base64.b64decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'
@@ -143,7 +144,9 @@ def test_execute_returns_segmentation_command(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = sam_tool.execute(runtime, image_id='image_0', top_k=1)
+        result = sam_tool.execute(
+            runtime, reason=TOOL_REASON, image_id='image_0', top_k=1
+        )
 
     assert isinstance(result, Command)
     assert result.update is not None
@@ -165,14 +168,14 @@ def test_execute_rejects_invalid_input(sam_tool: ImageSegmentationTool) -> None:
     runtime = _runtime()
 
     with pytest.raises(ValidationError):
-        sam_tool.execute(runtime, image_id='')
+        sam_tool.execute(runtime, reason=TOOL_REASON, image_id='')
 
 
 def test_execute_raises_when_media_not_found(sam_tool: ImageSegmentationTool) -> None:
     runtime = _runtime(RuntimeMediaRepository())
 
     with pytest.raises(ToolException, match='Image with id missing not found'):
-        sam_tool.execute(runtime, image_id='missing')
+        sam_tool.execute(runtime, reason=TOOL_REASON, image_id='missing')
 
 
 def test_execute_raises_when_media_is_not_image(
@@ -185,7 +188,7 @@ def test_execute_raises_when_media_is_not_image(
     runtime = _runtime(media_repository)
 
     with pytest.raises(ToolException, match='is not an image'):
-        sam_tool.execute(runtime, image_id='csv_0')
+        sam_tool.execute(runtime, reason=TOOL_REASON, image_id='csv_0')
 
 
 def test_execute_returns_no_segments_message_when_masks_missing(
@@ -214,7 +217,7 @@ def test_execute_returns_no_segments_message_when_masks_missing(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = sam_tool.execute(runtime, image_id='image_0')
+        result = sam_tool.execute(runtime, reason=TOOL_REASON, image_id='image_0')
 
     message = result.update['messages'][0]
     assert 'No segments found.' in message.content
@@ -249,7 +252,9 @@ def test_execute_limits_segments_to_top_k(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = sam_tool.execute(runtime, image_id='image_0', top_k=2)
+        result = sam_tool.execute(
+            runtime, reason=TOOL_REASON, image_id='image_0', top_k=2
+        )
 
     assert len(result.update['media_ids']) == 2
 
@@ -279,7 +284,9 @@ def test_execute_returns_no_segments_when_top_segment_index_is_zero(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = sam_tool.execute(runtime, image_id='image_0', top_k=1)
+        result = sam_tool.execute(
+            runtime, reason=TOOL_REASON, image_id='image_0', top_k=1
+        )
 
     assert 'media_ids' not in result.update
     assert 'No segments found.' in result.update['messages'][0].content
@@ -314,7 +321,7 @@ def test_run_delegates_to_execute(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = sam_tool._run(runtime, image_id='image_0', top_k=1)
+        result = sam_tool._run(runtime, reason=TOOL_REASON, image_id='image_0', top_k=1)
 
     assert isinstance(result, Command)
 
@@ -348,7 +355,9 @@ def test_aexecute_delegates_to_execute(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = asyncio.run(sam_tool.aexecute(runtime, image_id='image_0', top_k=1))
+        result = asyncio.run(
+            sam_tool.aexecute(runtime, reason=TOOL_REASON, image_id='image_0', top_k=1)
+        )
 
     assert isinstance(result, Command)
 
@@ -382,6 +391,8 @@ def test_arun_delegates_to_execute(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = asyncio.run(sam_tool._arun(runtime, image_id='image_0', top_k=1))
+        result = asyncio.run(
+            sam_tool._arun(runtime, reason=TOOL_REASON, image_id='image_0', top_k=1)
+        )
 
     assert isinstance(result, Command)

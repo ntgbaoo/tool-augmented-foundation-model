@@ -12,6 +12,8 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
     mock_config.aws_region_name = 'us-east-1'
     mock_config.published_media_s3_prefix = 'local/published_media'
 
+    mock_config.celery_broker_url = 'redis://localhost:6379/0'
+
     with (
         patch('server.src.service.ServiceContainter.PostgresClient'),
         patch('server.src.service.ServiceContainter.PromptRepositoryPostgres'),
@@ -21,14 +23,21 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
         patch(
             'server.src.service.ServiceContainter.LLMCredentials'
         ) as mock_credentials,
+        patch(
+            'server.src.service.ServiceContainter.redis.Redis.from_url'
+        ) as mock_redis,
     ):
         mock_credentials.from_global_config.return_value = MagicMock()
         mock_s3_instance = MagicMock()
         mock_s3_client_cls.return_value = mock_s3_instance
         mock_registry_instance = MagicMock()
         mock_registry_cls.return_value = mock_registry_instance
+        mock_redis_instance = MagicMock()
+        mock_redis.return_value = mock_redis_instance
         container = ServiceContainer(mock_config)
 
+    mock_redis.assert_called_once_with('redis://localhost:6379/0')
+    assert container.redis_client is mock_redis_instance
     mock_s3_client_cls.assert_called_once_with(
         bucket_name='test-bucket',
         region_name='us-east-1',

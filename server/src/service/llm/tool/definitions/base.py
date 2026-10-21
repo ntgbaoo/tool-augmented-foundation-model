@@ -6,7 +6,7 @@ from typing import Annotated, Any, Iterator, Literal
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, InjectedToolArg
 from langgraph.types import Command
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
 from server.src.utils.torch_util import release_torch_memory
 
@@ -21,9 +21,17 @@ class RuntimeAwareToolInput(BaseModel):
 
     The ``runtime`` field is supplied by LangGraph at execution time and is
     excluded from the JSON schema sent to the language model.
+
+    The ``reason`` field is user-facing progress text streamed to clients before
+    the tool runs; it must not contain internal ids or tool arguments.
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    reason: str = Field(
+        description=('User-friendly explaination why you are calling this tool. '),
+        min_length=1,
+    )
 
     runtime: Annotated[
         ToolRuntime[ToolRuntimeContext, MultimodalAgentState] | None,

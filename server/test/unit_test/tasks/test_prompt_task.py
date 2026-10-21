@@ -2,19 +2,26 @@ from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import pytest
+from redis import Redis
 from server.src.dto.request.media import MediaKind
+from server.src.dto.response.prompt_streaming_response import PromptStreamEventType
 from server.src.model.media_model import MediaModel
 from server.src.model.prompt_model import (
     PromptRequestModel,
     PromptRequestStatus,
     PromptResponseModel,
 )
+from server.src.repository.prompt_repository import PromptRepositoryBase
 from server.src.service.llm.chain.base import ChainType
 from server.src.service.llm.config.register import AgentRuntimeConfiguration
 from server.src.service.llm.model.model_hyperparameters import (
     GeminiModel,
     ModelProvider,
     ModelSpec,
+)
+from server.src.service.llm.StreamingUpdatePublisher import (
+    RedisStreamingUpdatePublisher,
 )
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
@@ -67,7 +74,7 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
     agent_runtime_config = _agent_runtime_config()
     media_model = _media_model(prompt_request_model.prompt_request_id)
 
-    prompt_repository = MagicMock()
+    prompt_repository = MagicMock(spec=PromptRepositoryBase)
     prompt_repository.get_prompt_request.return_value = prompt_request_model
     prompt_repository.save_prompt_response.return_value = prompt_response_model
 
@@ -77,6 +84,7 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
     service_container = MagicMock()
     service_container.prompt_repository = prompt_repository
     service_container.media_repository = media_repository
+    service_container.redis_client = MagicMock(spec=Redis)
     service_container.tool_registry.get_tools.return_value = []
     service_container.llm_service.generate_agent_response.return_value = (
         prompt_response_model.response
@@ -113,8 +121,6 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
 
     assert result == {
         'prompt_request_id': prompt_response_model.prompt_request_id,
-        'prompt_response_id': prompt_response_model.prompt_response_id,
-        'result': prompt_response_model.response,
     }
     media_repository.get_media.assert_called_once_with(
         prompt_request_model.prompt_request_id,
@@ -136,3 +142,67 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
     assert isinstance(call_kwargs['runtime_media_repository'], RuntimeMediaRepository)
     assert call_kwargs['runtime_media_repository'].ids() == ['image_0']
     assert call_kwargs['prompt_request_id'] == prompt_request_model.prompt_request_id
+    assert isinstance(
+        call_kwargs['streaming_event_update_publisher'],
+        RedisStreamingUpdatePublisher,
+    )
+
+
+def test_process_prompt_request_publishes_failed_event_on_llm_error() -> None:
+    prompt_request_model = _prompt_request_model()
+    agent_runtime_config = _agent_runtime_config()
+
+    prompt_repository = MagicMock(spec=PromptRepositoryBase)
+    prompt_repository.get_prompt_request.return_value = prompt_request_model
+
+    media_repository = MagicMock()
+    media_repository.get_media.return_value = []
+
+    service_container = MagicMock()
+    service_container.prompt_repository = prompt_repository
+    service_container.media_repository = media_repository
+    service_container.tool_registry.get_tools.return_value = []
+    service_container.redis_client = MagicMock(spec=Redis)
+    service_container.llm_service.generate_agent_response.side_effect = RuntimeError(
+        'agent down',
+    )
+
+    mock_global_config = MagicMock()
+    mock_global_config.orchestrator_agent_runtime_config = 'gemini_simple_chain'
+
+    with (
+        patch.object(
+            prompt_task.ServiceContainer,
+            'get',
+            return_value=service_container,
+        ),
+        patch.object(
+            prompt_task,
+            'GlobalConfig',
+            return_value=mock_global_config,
+        ),
+        patch.object(
+            prompt_task,
+            'get_agent_runtime_config',
+            return_value=agent_runtime_config,
+        ),
+        patch.object(
+            prompt_task,
+            'RuntimeMediaRepository',
+            wraps=RuntimeMediaRepository,
+        ),
+    ):
+        with pytest.raises(RuntimeError, match='agent down'):
+            prompt_task.process_prompt_request(
+                prompt_request_model.prompt_request_id,
+            )
+
+    prompt_repository.update_prompt_request_status.assert_called_once_with(
+        prompt_request_model.prompt_request_id,
+        PromptRequestStatus.FAILED,
+    )
+    publish_call = prompt_repository.add_prompt_event.call_args
+    assert publish_call is not None
+    failed_event = publish_call.kwargs['event']
+    assert failed_event.event_type == PromptStreamEventType.FAILED
+    assert failed_event.message == 'agent down'

@@ -14,6 +14,7 @@ from server.src.service.llm.tool.runtime import ToolRuntimeContext
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
+from server.test.unit_test.service.llm.tool.constants import TOOL_REASON
 
 CSV_BYTES = b'source,target,relation\nAlice,Bob,knows\nBob,Carol,knows\n'
 
@@ -44,6 +45,7 @@ def test_execute_builds_graph_and_returns_graph_id() -> None:
 
     result = tool.execute(
         runtime,
+        reason=TOOL_REASON,
         media_id='csv_0',
         source_node_column_name='source',
         destination_node_column_name='target',
@@ -70,6 +72,7 @@ def test_execute_raises_when_media_id_missing() -> None:
     with pytest.raises(ToolException, match='not found in media repository'):
         tool.execute(
             runtime,
+            reason=TOOL_REASON,
             media_id='csv_0',
             source_node_column_name='source',
             destination_node_column_name='target',
@@ -88,6 +91,7 @@ def test_execute_raises_when_media_is_not_csv() -> None:
     with pytest.raises(ToolException, match='is not a CSV'):
         tool.execute(
             runtime,
+            reason=TOOL_REASON,
             media_id='image_0',
             source_node_column_name='source',
             destination_node_column_name='target',
@@ -106,6 +110,7 @@ def test_execute_raises_when_column_names_invalid() -> None:
     with pytest.raises(ToolException, match='missing_col'):
         tool.execute(
             runtime,
+            reason=TOOL_REASON,
             media_id='csv_0',
             source_node_column_name='missing_col',
             destination_node_column_name='target',

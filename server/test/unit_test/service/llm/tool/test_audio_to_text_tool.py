@@ -20,6 +20,7 @@ from server.src.service.llm.tool.runtime import ToolRuntimeContext
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
+from server.test.unit_test.service.llm.tool.constants import TOOL_REASON
 
 
 def _model_dir(pretrain_models_path: Path) -> Path:
@@ -132,7 +133,7 @@ def test_execute_returns_transcription_command(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = audio_tool.execute(runtime, audio_id='audio_0')
+        result = audio_tool.execute(runtime, reason=TOOL_REASON, audio_id='audio_0')
 
     assert isinstance(result, Command)
     assert result.update is not None
@@ -148,7 +149,7 @@ def test_execute_rejects_invalid_input(audio_tool: AudioToTextTool) -> None:
     runtime = _runtime()
 
     with pytest.raises(ValidationError):
-        audio_tool.execute(runtime, audio_id='')
+        audio_tool.execute(runtime, reason=TOOL_REASON, audio_id='')
 
 
 def test_execute_raises_when_media_not_found(
@@ -157,7 +158,7 @@ def test_execute_raises_when_media_not_found(
     runtime = _runtime(RuntimeMediaRepository())
 
     with pytest.raises(ToolException, match='Audi with id missing not found'):
-        audio_tool.execute(runtime, audio_id='missing')
+        audio_tool.execute(runtime, reason=TOOL_REASON, audio_id='missing')
 
 
 def test_execute_raises_when_media_is_not_audio(
@@ -170,7 +171,7 @@ def test_execute_raises_when_media_is_not_audio(
     runtime = _runtime(media_repository)
 
     with pytest.raises(ToolException, match='is not an audio'):
-        audio_tool.execute(runtime, audio_id='image_0')
+        audio_tool.execute(runtime, reason=TOOL_REASON, audio_id='image_0')
 
 
 def test_execute_raises_when_transcription_is_empty(
@@ -205,7 +206,7 @@ def test_execute_raises_when_transcription_is_empty(
         ),
         pytest.raises(ToolException, match='Fail to translate audio to text'),
     ):
-        audio_tool.execute(runtime, audio_id='audio_0')
+        audio_tool.execute(runtime, reason=TOOL_REASON, audio_id='audio_0')
 
 
 def test_run_delegates_to_execute(
@@ -239,7 +240,7 @@ def test_run_delegates_to_execute(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = audio_tool._run(runtime, audio_id='audio_0')
+        result = audio_tool._run(runtime, reason=TOOL_REASON, audio_id='audio_0')
 
     assert isinstance(result, Command)
 
@@ -275,6 +276,8 @@ def test_aexecute_delegates_to_execute(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = asyncio.run(audio_tool.aexecute(runtime, audio_id='audio_0'))
+        result = asyncio.run(
+            audio_tool.aexecute(runtime, reason=TOOL_REASON, audio_id='audio_0')
+        )
 
     assert isinstance(result, Command)

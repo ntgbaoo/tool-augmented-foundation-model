@@ -20,6 +20,7 @@ from server.src.service.llm.tool.runtime import ToolRuntimeContext
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
+from server.test.unit_test.service.llm.tool.constants import TOOL_REASON
 
 TINY_PNG = base64.b64decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'
@@ -141,6 +142,7 @@ def test_execute_returns_classification_command(
     ):
         result = clip_tool.execute(
             runtime,
+            reason=TOOL_REASON,
             image_id='image_0',
             candidate_labels=['cat', 'dog'],
         )
@@ -185,6 +187,7 @@ def test_execute_can_predict_others_fallback(
     ):
         result = clip_tool.execute(
             runtime,
+            reason=TOOL_REASON,
             image_id='image_0',
             candidate_labels=['invoice', 'receipt'],
         )
@@ -199,10 +202,17 @@ def test_execute_rejects_invalid_input(
     runtime = _runtime()
 
     with pytest.raises(ValidationError):
-        clip_tool.execute(runtime, image_id='', candidate_labels=['a', 'b'])
+        clip_tool.execute(
+            runtime, reason=TOOL_REASON, image_id='', candidate_labels=['a', 'b']
+        )
 
     with pytest.raises(ValidationError):
-        clip_tool.execute(runtime, image_id='image_0', candidate_labels=['only_one'])
+        clip_tool.execute(
+            runtime,
+            reason=TOOL_REASON,
+            image_id='image_0',
+            candidate_labels=['only_one'],
+        )
 
 
 def test_execute_raises_when_media_not_found(
@@ -213,6 +223,7 @@ def test_execute_raises_when_media_not_found(
     with pytest.raises(ToolException, match='Image with id missing not found'):
         clip_tool.execute(
             runtime,
+            reason=TOOL_REASON,
             image_id='missing',
             candidate_labels=['cat', 'dog'],
         )
@@ -230,6 +241,7 @@ def test_execute_raises_when_media_is_not_image(
     with pytest.raises(ToolException, match='is not an image'):
         clip_tool.execute(
             runtime,
+            reason=TOOL_REASON,
             image_id='csv_0',
             candidate_labels=['cat', 'dog'],
         )
@@ -263,6 +275,7 @@ def test_run_delegates_to_execute(
     ):
         result = clip_tool._run(
             runtime,
+            reason=TOOL_REASON,
             image_id='image_0',
             candidate_labels=['cat', 'dog'],
         )
@@ -302,6 +315,7 @@ def test_aexecute_delegates_to_execute(
         result = asyncio.run(
             clip_tool.aexecute(
                 runtime,
+                reason=TOOL_REASON,
                 image_id='image_1',
                 candidate_labels=['cat', 'dog'],
             )

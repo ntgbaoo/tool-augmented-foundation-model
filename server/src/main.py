@@ -6,6 +6,9 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from server.src.controller.health_check_controller import HealthyCheckController
 from server.src.controller.prompt_controller import PromptController
+from server.src.controller.prompt_response_streaming_controller import (
+    PromptResponseStreamingController,
+)
 from server.src.exception.base import AppError, ErrorCode
 from server.src.global_config import GlobalConfig
 from server.src.service.postgres.postgres_client import PostgresClient
@@ -22,6 +25,7 @@ def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
 
     files = [
         f'{schema_prefix}prompt_request.sql',
+        f'{schema_prefix}prompt_event.sql',
         f'{schema_prefix}prompt_response.sql',
         f'{schema_prefix}request_media.sql',
     ]
@@ -65,6 +69,10 @@ def create_app() -> FastAPI:
     controllers = [
         HealthyCheckController(),
         PromptController(service_container.prompt_repository),
+        PromptResponseStreamingController(
+            redis_client=service_container.redis_client,
+            prompt_repository=service_container.prompt_repository,
+        ),
     ]
 
     for controller in controllers:

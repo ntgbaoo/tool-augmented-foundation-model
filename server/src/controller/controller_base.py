@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Generic, List, Optional, Type, TypeVar
 
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from server.src.dto.request.request_base import RequestBase
 from server.src.dto.response.response_base import ResponseBase
 
@@ -39,4 +39,21 @@ class ControllerBase(ABC, Generic[TRequest]):
     def methods(self) -> List[str]: ...
 
     @abstractmethod
-    def handle(self, request: TRequest) -> JSONResponse: ...
+    def handle(self, request: TRequest) -> JSONResponse | StreamingResponse: ...
+
+
+class StreamingControllerBase(ControllerBase[TRequest]):
+    """Base controller for endpoints that return Server-Sent Events (SSE)."""
+
+    def format_sse_frame(self, event: str, data: str, event_id: str | int) -> str:
+        """Formats one SSE message frame for the HTTP response body.
+
+        Args:
+            event (str): SSE ``event`` field (event name for the client).
+            data (str): SSE ``data`` field payload (typically JSON).
+            event_id (str): SSE ``id`` field for replay and deduplication.
+
+        Returns:
+            str: A complete SSE frame terminated by a blank line.
+        """
+        return f'event: {event}\ndata: {data}\nid: {event_id}\n\n'
