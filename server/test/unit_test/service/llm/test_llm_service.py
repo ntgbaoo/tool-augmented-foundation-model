@@ -1,8 +1,14 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from server.src.dto.request.media import ImageMedia
+from server.src.dto.response.prompt_streaming_response import (
+    CompleteResponseEvent,
+    PromptStreamEventType,
+    ResponseDeltaEvent,
+    ToolCallEvent,
+)
 from server.src.exception.llm_exception import (
     LLMProviderException,
     LLMUnsupportedChainException,
@@ -74,9 +80,9 @@ def test_generate_agent_response_returns_agent_output() -> None:
     chain_factory = MagicMock()
     mock_model = MagicMock()
     mock_agent = MagicMock()
-    mock_agent.invoke.return_value = {
-        'messages': [AIMessage(content='agent reply')],
-    }
+    mock_agent.stream.side_effect = lambda *_args, **_kwargs: iter(
+        [('messages', (AIMessageChunk(content='agent reply'), {}))],
+    )
     mock_tools = [MagicMock()]
     runtime_media_repository = RuntimeMediaRepository()
 
@@ -109,14 +115,14 @@ def test_generate_agent_response_returns_agent_output() -> None:
         context_schema=ToolRuntimeContext,
         middleware=[multimodal_prompt],
     )
-    invoke_args = mock_agent.invoke.call_args
-    assert invoke_args[0][0] == {
+    stream_args = mock_agent.stream.call_args
+    assert stream_args[0][0] == {
         'media_ids': [],
         'graph_ids': [],
         'published_media_urls': [],
         'messages': [HumanMessage(content='hello')],
     }
-    context = invoke_args[1]['context']
+    context = stream_args[1]['context']
     assert context.media_repository is runtime_media_repository
     assert isinstance(context.graph_repository, RuntimeGraphRepository)
     assert context.prompt_request_id == 'prompt-req-1'
@@ -126,9 +132,9 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
     credentials = MagicMock()
     chain_factory = MagicMock()
     mock_agent = MagicMock()
-    mock_agent.invoke.return_value = {
-        'messages': [AIMessage(content='agent reply')],
-    }
+    mock_agent.stream.side_effect = lambda *_args, **_kwargs: iter(
+        [('messages', (AIMessageChunk(content='agent reply'), {}))],
+    )
     runtime_media_repository = RuntimeMediaRepository()
     runtime_media_repository.add(
         ImageMedia(content_type='image/png', data=b'first'),
@@ -157,12 +163,12 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
             prompt_request_id='prompt-req-2',
         )
 
-    invoke_args = mock_agent.invoke.call_args
-    assert invoke_args[0][0]['media_ids'] == ['image_0', 'image_1']
-    assert invoke_args[0][0]['graph_ids'] == []
-    assert invoke_args[1]['context'].media_repository is runtime_media_repository
+    stream_args = mock_agent.stream.call_args
+    assert stream_args[0][0]['media_ids'] == ['image_0', 'image_1']
+    assert stream_args[0][0]['graph_ids'] == []
+    assert stream_args[1]['context'].media_repository is runtime_media_repository
     assert isinstance(
-        invoke_args[1]['context'].graph_repository, RuntimeGraphRepository
+        stream_args[1]['context'].graph_repository, RuntimeGraphRepository
     )
 
 
@@ -170,7 +176,7 @@ def test_generate_agent_response_wraps_unexpected_errors() -> None:
     credentials = MagicMock()
     chain_factory = MagicMock()
     mock_agent = MagicMock()
-    mock_agent.invoke.side_effect = RuntimeError('agent down')
+    mock_agent.stream.side_effect = RuntimeError('agent down')
 
     service = LLMService(credentials, chain_factory)
 
@@ -212,3 +218,114 @@ def test_generate_response_wraps_unexpected_errors() -> None:
             LLMProviderException, match='LLMService: Exception occurred for prompt'
         ):
             service.generate_response('hello', _model_spec(), ChainType.SIMPLE_CHAIN)
+
+
+def test_parse_message_stream_returns_assistant_text() -> None:
+    service = LLMService(MagicMock(), MagicMock())
+    chunk = (AIMessageChunk(content='hello'), {})
+
+    assert service._parse_message_stream(chunk) == 'hello'
+
+
+def test_parse_message_stream_ignores_tool_messages() -> None:
+    service = LLMService(MagicMock(), MagicMock())
+    chunk = (
+        ToolMessage(content='transcript text', tool_call_id='call-1'),
+        {},
+    )
+
+    assert service._parse_message_stream(chunk) is None
+
+
+def test_parse_update_stream_builds_tool_call_events() -> None:
+    service = LLMService(MagicMock(), MagicMock())
+    update_chunk = {
+        'agent': {
+            'messages': [
+                AIMessage(
+                    content='',
+                    tool_calls=[
+                        {
+                            'name': 'audio_to_text',
+                            'args': {'reason': 'Transcribing audio', 'audio_id': 'a0'},
+                            'id': 'call-1',
+                            'type': 'tool_call',
+                        },
+                    ],
+                ),
+            ],
+        },
+    }
+
+    events = service._parse_update_stream(update_chunk)
+
+    assert events == [
+        ToolCallEvent(
+            event_type=PromptStreamEventType.TOOL_CALL,
+            reasoning='Transcribing audio',
+        ),
+    ]
+
+
+def test_generate_agent_response_publishes_stream_events() -> None:
+    credentials = MagicMock()
+    chain_factory = MagicMock()
+    mock_agent = MagicMock()
+    mock_agent.stream.side_effect = lambda *_args, **_kwargs: iter(
+        [
+            (
+                'updates',
+                {
+                    'agent': {
+                        'messages': [
+                            AIMessage(
+                                content='',
+                                tool_calls=[
+                                    {
+                                        'name': 'tool',
+                                        'args': {'reason': 'Working'},
+                                        'id': '1',
+                                        'type': 'tool_call',
+                                    },
+                                ],
+                            ),
+                        ],
+                    },
+                },
+            ),
+            ('messages', (AIMessageChunk(content='Done'), {})),
+        ],
+    )
+    publisher = MagicMock()
+    service = LLMService(credentials, chain_factory)
+
+    with (
+        patch(
+            'server.src.service.llm.llm_service.create_chat_model',
+            return_value=MagicMock(),
+        ),
+        patch(
+            'server.src.service.llm.llm_service.create_agent',
+            return_value=mock_agent,
+        ),
+    ):
+        result = service.generate_agent_response(
+            'hello',
+            _model_spec(),
+            [],
+            RuntimeMediaRepository(),
+            prompt_request_id='prompt-req-4',
+            streaming_event_update_publisher=publisher,
+        )
+
+    assert result == 'Done'
+    published = [call.args[0] for call in publisher.publish.call_args_list]
+    assert published[0].event_type == PromptStreamEventType.TOOL_CALL
+    assert published[1] == ResponseDeltaEvent(
+        event_type=PromptStreamEventType.RESPONSE_DELTA,
+        response_delta='Done',
+    )
+    assert published[2] == CompleteResponseEvent(
+        event_type=PromptStreamEventType.COMPLETE_RESPONSE,
+        complete_response='Done',
+    )

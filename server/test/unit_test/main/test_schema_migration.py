@@ -13,5 +13,5 @@ def test_schema_and_migrate_db_registers_schema_files(
 
     schema_and_migrate_db(postgres_client)
 
-    assert mock_builder.register.call_count == 3
+    assert mock_builder.register.call_count == 4
     mock_builder.build.assert_called_once_with()

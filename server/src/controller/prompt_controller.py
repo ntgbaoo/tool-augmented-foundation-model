@@ -1,14 +1,12 @@
 import logging
 from typing import List, Optional, Type
 
-from celery.exceptions import TimeoutError
 from fastapi import status
 from fastapi.responses import JSONResponse
 from server.src.controller.controller_base import ControllerBase, HttpMethod
 from server.src.dto.request.prompt_request import PromptRequest
 from server.src.dto.response.prompt_response import PromptResponse
 from server.src.dto.response.response_base import ResponseBase
-from server.src.exception.task_exception import PromptTaskTimeoutException
 from server.src.repository.prompt_repository import PromptRepositoryBase
 from server.src.tasks.prompt_task import process_prompt_request
 
@@ -23,7 +21,7 @@ class PromptController(ControllerBase[PromptRequest]):
 
     @property
     def path(self) -> str:
-        return '/prompt'
+        return '/prompt/submit'
 
     @property
     def description(self) -> str:
@@ -53,27 +51,13 @@ class PromptController(ControllerBase[PromptRequest]):
             len(media),
         )
 
-        async_result = process_prompt_request.delay(
+        process_prompt_request.delay(
             prompt_request_model.prompt_request_id,
         )
 
-        try:
-            logging.info(
-                f'PromptController: waiting for task result for {prompt_request_model.prompt_request_id}',
-            )
-            task_result = async_result.get(timeout=PROMPT_TASK_TIMEOUT_SECONDS)
-        except TimeoutError as e:
-            raise PromptTaskTimeoutException(
-                f'PromptController: task timed out for '
-                f'{prompt_request_model.prompt_request_id}',
-            ) from e
-        except Exception as e:
-            logging.error(
-                f'PromptController: unexpected error for {prompt_request_model.prompt_request_id}: {e}',
-            )
-            raise e from e
-
         return JSONResponse(
             status_code=status.HTTP_200_OK,
-            content=task_result,
+            content=PromptResponse(
+                prompt_request_id=prompt_request_model.prompt_request_id,
+            ).model_dump(mode='json'),
         )

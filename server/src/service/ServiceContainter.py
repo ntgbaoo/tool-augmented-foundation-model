@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+import redis
 from server.src.global_config import GlobalConfig
 from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.chain.simple_chain import SimpleChainBuilder
@@ -49,6 +50,9 @@ class ServiceContainer:
             }
         )
         self.llm_service = LLMService(llm_credentials, self.chain_factory)
+
+        # Redis client
+        self.redis_client = redis.Redis.from_url(self.global_config.celery_broker_url)
 
     @classmethod
     @lru_cache(maxsize=1)

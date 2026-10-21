@@ -20,6 +20,7 @@ from server.src.service.llm.tool.runtime import ToolRuntimeContext
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
+from server.test.unit_test.service.llm.tool.constants import TOOL_REASON
 
 TINY_PNG = base64.b64decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'
@@ -146,7 +147,9 @@ def test_execute_returns_classification_command(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = classify_image_tool.execute(runtime, image_id='image_0')
+        result = classify_image_tool.execute(
+            runtime, reason=TOOL_REASON, image_id='image_0'
+        )
 
     assert isinstance(result, Command)
     message = result.update['messages'][0]
@@ -188,7 +191,9 @@ def test_execute_resolves_id2label_with_int_keys(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = classify_image_tool.execute(runtime, image_id='image_0')
+        result = classify_image_tool.execute(
+            runtime, reason=TOOL_REASON, image_id='image_0'
+        )
 
     assert result.update['messages'][0].artifact.predicted_label == 'golden retriever'
 
@@ -199,7 +204,7 @@ def test_execute_rejects_invalid_input(
     runtime = _runtime()
 
     with pytest.raises(ValidationError):
-        classify_image_tool.execute(runtime, image_id='')
+        classify_image_tool.execute(runtime, reason=TOOL_REASON, image_id='')
 
 
 def test_execute_raises_when_media_not_found(
@@ -208,7 +213,7 @@ def test_execute_raises_when_media_not_found(
     runtime = _runtime(RuntimeMediaRepository())
 
     with pytest.raises(ToolException, match='Image with id missing not found'):
-        classify_image_tool.execute(runtime, image_id='missing')
+        classify_image_tool.execute(runtime, reason=TOOL_REASON, image_id='missing')
 
 
 def test_execute_raises_when_media_is_not_image(
@@ -221,7 +226,7 @@ def test_execute_raises_when_media_is_not_image(
     runtime = _runtime(media_repository)
 
     with pytest.raises(ToolException, match='is not an image'):
-        classify_image_tool.execute(runtime, image_id='csv_0')
+        classify_image_tool.execute(runtime, reason=TOOL_REASON, image_id='csv_0')
 
 
 def test_run_delegates_to_execute(
@@ -250,7 +255,9 @@ def test_run_delegates_to_execute(
             return_value=torch.device('cpu'),
         ),
     ):
-        result = classify_image_tool._run(runtime, image_id='image_0')
+        result = classify_image_tool._run(
+            runtime, reason=TOOL_REASON, image_id='image_0'
+        )
 
     assert isinstance(result, Command)
 
@@ -282,7 +289,9 @@ def test_aexecute_delegates_to_execute(
         ),
     ):
         result = asyncio.run(
-            classify_image_tool.aexecute(runtime, image_id='image_0'),
+            classify_image_tool.aexecute(
+                runtime, reason=TOOL_REASON, image_id='image_0'
+            ),
         )
 
     assert isinstance(result, Command)
