@@ -15,7 +15,7 @@ from server.src.service.llm.StreamingUpdatePublisher import (
 from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
-from server.src.service.ServiceContainter import ServiceContainer
+from server.src.service.service_container import ServiceContainer
 
 REDIS_PROMPT_TASK_PUBSUB_PREFIX = 'prompt'
 

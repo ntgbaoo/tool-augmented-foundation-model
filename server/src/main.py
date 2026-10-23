@@ -13,7 +13,7 @@ from server.src.exception.base import AppError, ErrorCode
 from server.src.global_config import GlobalConfig
 from server.src.service.postgres.postgres_client import PostgresClient
 from server.src.service.postgres.schema_builder import SchemaBuilder
-from server.src.service.ServiceContainter import ServiceContainer
+from server.src.service.service_container import ServiceContainer
 from server.src.utils.logging_config import configure_logging
 
 GLOBAL_CONFIG = GlobalConfig()
