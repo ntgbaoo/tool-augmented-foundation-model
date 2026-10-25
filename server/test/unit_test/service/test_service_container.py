@@ -1,7 +1,7 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from server.src.service.ServiceContainter import ServiceContainer
+from server.src.service.service_container import ServiceContainer
 
 
 def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
@@ -15,16 +15,16 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
     mock_config.celery_broker_url = 'redis://localhost:6379/0'
 
     with (
-        patch('server.src.service.ServiceContainter.PostgresClient'),
-        patch('server.src.service.ServiceContainter.PromptRepositoryPostgres'),
-        patch('server.src.service.ServiceContainter.MediaRepositoryPostgres'),
-        patch('server.src.service.ServiceContainter.S3Client') as mock_s3_client_cls,
-        patch('server.src.service.ServiceContainter.ToolRegistry') as mock_registry_cls,
+        patch('server.src.service.service_container.PostgresClient'),
+        patch('server.src.service.service_container.PromptRepositoryPostgres'),
+        patch('server.src.service.service_container.MediaRepositoryPostgres'),
+        patch('server.src.service.service_container.S3Client') as mock_s3_client_cls,
+        patch('server.src.service.service_container.ToolRegistry') as mock_registry_cls,
         patch(
-            'server.src.service.ServiceContainter.LLMCredentials'
+            'server.src.service.service_container.LLMCredentials'
         ) as mock_credentials,
         patch(
-            'server.src.service.ServiceContainter.redis.Redis.from_url'
+            'server.src.service.service_container.redis.Redis.from_url'
         ) as mock_redis,
     ):
         mock_credentials.from_global_config.return_value = MagicMock()
