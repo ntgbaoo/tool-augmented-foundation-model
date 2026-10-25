@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import difflib
 import inspect
 from collections.abc import Callable
 from functools import cached_property
@@ -16,7 +17,7 @@ from server.src.utils.error_util import log_seq_with_limit
 _INJECTED_PARAM_NAMES: frozenset[str] = frozenset({'G', 'backend', 'backend_kwargs'})
 
 
-class NetworkXApiClient:
+class NetworkXAPIClient:
     r"""Resolve and run allowlisted public NetworkX metrics on a runtime graph.
 
     Supported function names are discovered via ``networkx_supported_metrics`` (public
@@ -29,10 +30,39 @@ class NetworkXApiClient:
         r"""List public NetworkX function names allowed for tool execution.
 
         Returns:
-            List[str]: Sorted metric names that pass module, signature, and
-                return-type filters in ``networkx_supported_metrics``.
+            List[str]: Sorted, deduplicated allowlisted metric names that pass
+                module, signature, and return-type filters in
+                ``networkx_supported_metrics``.
         """
-        return list_supported_networkx_metric_names()
+        return sorted(set(list_supported_networkx_metric_names()))
+
+    def find_similar_support_functions(
+        self, func_name: str, top_k: int = 2
+    ) -> List[str]:
+        r"""Suggest allowlisted NetworkX function names similar to ``func_name``.
+
+        Uses ``difflib.get_close_matches`` against ``support_networkX_functions`` so
+        tool errors can recommend likely typos when the exact name is not allowlisted.
+
+        Args:
+            func_name (str): NetworkX API name the caller attempted (e.g. from the LLM).
+            top_k (int): Maximum number of suggestions to return.
+
+        Returns:
+            List[str]: Up to top_k closely matching function names with a similarity
+                score of 0.6 or above. Returns an empty list if no close matches
+                are found.
+
+        Notes:
+            Similarity cutoff is set to 0.6 (difflib default), which balances
+            catching common typos without introducing noisy suggestions:
+            - 0.8+ strict, only near-exact matches.
+            - 0.6  default, catches most common typos.
+            - 0.4- loose, may return irrelevant suggestions.
+        """
+        return difflib.get_close_matches(
+            func_name, self.support_networkX_functions, n=top_k, cutoff=0.6
+        )
 
     def get_networkX_function_code_doc(self, func_name: str) -> str:
         r"""Build LLM-oriented documentation for one supported NetworkX function.

@@ -23,9 +23,9 @@ DEFAULT_OUTPUT = (
 
 
 def build_report() -> str:
-    from server.src.service.graph.networkX_api_client import NetworkXApiClient
+    from server.src.service.graph.networkX_api_client import NetworkXAPIClient
 
-    client = NetworkXApiClient()
+    client = NetworkXAPIClient()
     parts: list[str] = []
     for func_name in client.support_networkX_functions:
         parts.append(client.get_networkX_function_code_doc(func_name))
