@@ -53,14 +53,14 @@ services:
 
   db:
     container_name: postgresql_db
-    image: postgres
+    image: pgvector/pgvector:0.8.7-pg18-trixie
     restart: always
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
 
 volumes:
   postgres_data:

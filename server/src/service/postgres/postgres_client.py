@@ -3,8 +3,9 @@ import uuid
 from contextlib import contextmanager
 from typing import Any, Optional, Sequence
 
+from pgvector.psycopg import register_vector
 from server.src.exception.postgres_exception import PostgresException
-from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, event, text
 from sqlalchemy.engine import Row
 
 DEFAULT_POOL_SIZE = 5
@@ -12,6 +13,15 @@ DEFAULT_MAX_OVERFLOW = 5
 
 
 class PostgresClient:
+    r"""SQLAlchemy-backed Postgres access with connection pooling.
+
+    Registers pgvector types on each new DBAPI connection so ``vector`` columns
+    bind and deserialize as Python sequences.
+
+    Args:
+        database_url (str): SQLAlchemy URL (for example ``postgresql+psycopg://...``).
+    """
+
     @staticmethod
     def _normalize_row(row: Row) -> dict[str, Any]:
         return {
@@ -27,6 +37,11 @@ class PostgresClient:
             pool_pre_ping=True,
         )
         logging.info('PostgresClient: engine initialized')
+
+        event.listens_for(self._engine, 'connect')(
+            lambda dbapi_connection, _: register_vector(dbapi_connection)
+        )
+        logging.info('PostgresClient: registered vector functionality')
 
     def execute(
         self,

@@ -28,6 +28,7 @@ def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
         f'{schema_prefix}prompt_event.sql',
         f'{schema_prefix}prompt_response.sql',
         f'{schema_prefix}request_media.sql',
+        f'{schema_prefix}networkX_function_doc_vector_store.sql',
     ]
 
     for file in files:

@@ -5,6 +5,19 @@ import pytest
 from server.src.service.postgres.postgres_client import PostgresClient
 
 
+@pytest.fixture(autouse=True)
+def _noop_sqlalchemy_connect_listener(request: pytest.FixtureRequest):
+    r"""PostgresClient registers pgvector on engine connect; MagicMock engines cannot."""
+    if request.node.name == 'test_init_registers_pgvector_on_connect':
+        yield
+        return
+    with patch(
+        'server.src.service.postgres.postgres_client.event.listens_for',
+        return_value=lambda listener: listener,
+    ):
+        yield
+
+
 class FakeRowMapping:
     def items(self):
         return [
@@ -196,6 +209,29 @@ def test_executemany_and_fetch_all_on_returns_normalized_rows(
 
     assert len(rows) == 2
     assert mock_conn.execute.call_count == 2
+
+
+@patch('server.src.service.postgres.postgres_client.register_vector')
+@patch('server.src.service.postgres.postgres_client.event.listens_for')
+@patch('server.src.service.postgres.postgres_client.create_engine')
+def test_init_registers_pgvector_on_connect(
+    mock_create_engine: MagicMock,
+    mock_listens_for: MagicMock,
+    mock_register_vector: MagicMock,
+) -> None:
+    mock_engine, _ = _mock_engine()
+    mock_create_engine.return_value = mock_engine
+    connect_listener = MagicMock()
+    mock_listens_for.return_value = connect_listener
+
+    PostgresClient('postgresql+psycopg://u:p@localhost/db')
+
+    mock_listens_for.assert_called_once_with(mock_engine, 'connect')
+    connect_listener.assert_called_once()
+    listener = connect_listener.call_args.args[0]
+    dbapi_connection = MagicMock()
+    listener(dbapi_connection, None)
+    mock_register_vector.assert_called_once_with(dbapi_connection)
 
 
 @patch('server.src.service.postgres.postgres_client.create_engine')
