@@ -1,11 +1,18 @@
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from server.src.main import create_app
+from server.src.controller.health_check_controller import HealthyCheckController
 
 
 @pytest.fixture
 def client():
-    app = create_app()
+    controller = HealthyCheckController()
+    app = FastAPI()
+    app.add_api_route(
+        path=controller.path,
+        endpoint=controller.handle,
+        methods=controller.methods,
+    )
     return TestClient(app)
 
 

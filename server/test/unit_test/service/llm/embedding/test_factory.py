@@ -21,12 +21,14 @@ def _spec() -> EmbeddingModelSpec:
 
 
 def test_create_embeddings_delegates_to_registered_provider() -> None:
+    import server.src.service.llm.embedding.provider.gemini  # noqa: F401
+
     credentials = LLMCredentials(api_keys={'gemini': 'test-key'})
     mock_embeddings = MagicMock()
     mock_provider = MagicMock()
     mock_provider.build_embedding_model.return_value = mock_embeddings
 
-    with patch(
+    with patch.dict(
         'server.src.service.llm.embedding.factory._EMBEDDING_MODELS',
         {EmbeddingModelProvider.GEMINI: mock_provider},
     ):
@@ -37,11 +39,14 @@ def test_create_embeddings_delegates_to_registered_provider() -> None:
 
 
 def test_create_embeddings_raises_for_unsupported_provider() -> None:
+    import server.src.service.llm.embedding.provider.gemini  # noqa: F401
+
     credentials = LLMCredentials(api_keys={'gemini': 'test-key'})
 
-    with patch(
+    with patch.dict(
         'server.src.service.llm.embedding.factory._EMBEDDING_MODELS',
         {},
+        clear=True,
     ):
         with pytest.raises(EmbeddingModelUnsupportedProviderException):
             create_embeddings(_spec(), credentials)
