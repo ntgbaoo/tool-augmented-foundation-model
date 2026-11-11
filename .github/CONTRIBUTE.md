@@ -29,23 +29,24 @@ cp env-template.txt .env
 
 Fill in your local values. See [`env-template.txt`](../env-template.txt) for all supported keys. `GlobalConfig` loads these at startup via `python-dotenv`.
 
-| Variable                | Description                                                          |
-| ----------------------- | -------------------------------------------------------------------- |
-| `HTTP_SERVER_PORT`      | FastAPI port (default `8000`)                                        |
-| `WORKER_PER_CORE`       | Uvicorn workers per CPU core (default `1`)                           |
-| `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (default `DEBUG`) |
-| `DB_HOST`               | Postgres host (default `localhost`)                                  |
-| `DB_PORT`               | Postgres port (default `5432`)                                       |
-| `DB_USER`               | Postgres user                                                        |
-| `DB_PASSWORD`           | Postgres password                                                    |
-| `DB_NAME`               | Postgres database name                                               |
-| `PGADMIN_EMAIL`         | pgAdmin login email (optional, local docker-compose)                 |
-| `PGADMIN_PASSWORD`      | pgAdmin login password (optional)                                    |
-| `CELERY_BROKER_URL`     | Redis broker URL (default `redis://localhost:6379/0`)                |
-| `CELERY_RESULT_BACKEND` | Celery result backend URL                                            |
-| `PROMPT_MAX_LENGTH`     | Max prompt length (default `1000`)                                   |
-| `APP_IMAGE`             | Container image for deploy (e.g. GHCR)                               |
-| `GOOGLE_API_KEY`        | Google Gemini API key for LLM calls                                  |
+| Variable                | Description                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `HTTP_SERVER_PORT`      | FastAPI port (default `8000`)                                                       |
+| `WORKER_PER_CORE`       | Uvicorn workers per CPU core (default `1`)                                          |
+| `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (default `DEBUG`)                |
+| `DB_HOST`               | Postgres host (default `localhost`)                                                 |
+| `DB_PORT`               | Postgres port (default `5432`)                                                      |
+| `DB_USER`               | Postgres user                                                                       |
+| `DB_PASSWORD`           | Postgres password                                                                   |
+| `DB_NAME`               | Postgres database name                                                              |
+| `PGADMIN_EMAIL`         | pgAdmin login email (optional, local docker-compose)                                |
+| `PGADMIN_PASSWORD`      | pgAdmin login password (optional)                                                   |
+| `CELERY_BROKER_URL`     | Redis broker URL (default `redis://localhost:6379/0`)                               |
+| `CELERY_RESULT_BACKEND` | Celery result backend URL                                                           |
+| `PROMPT_MAX_LENGTH`     | Max prompt length (default `1000`)                                                  |
+| `APP_IMAGE`             | Container image for deploy (e.g. GHCR)                                              |
+| `GOOGLE_API_KEY`        | Google Gemini API key for LLM calls                                                 |
+| `EMBEDDING_CONFIG_PATH` | YAML with embedding `provider` and `model` (default `server/config/embedding.yaml`) |
 
 Set `LOG_LEVEL=INFO` (or `WARNING`) to hide debug logs. Default is `DEBUG`, which shows all levels.
 
@@ -119,6 +120,29 @@ curl http://localhost:8000/health
 ```
 
 API docs are available at `http://localhost:8000/docs`.
+
+### Reset NetworkX function embeddings
+
+`get_networkX_relevant_function` searches the pgvector table of allowlisted NetworkX docs. That index is **not** built on startup. After Postgres is up and `make server` is running, rebuild it:
+
+```bash
+curl -X POST http://localhost:8000/embedding/reset
+# {"status":"resetted"}
+```
+
+This runs in the **API process** (Celery worker is not required). It embeds every allowlisted NetworkX function doc with the model in `server/config/embedding.yaml` and replaces the vector table. `GOOGLE_API_KEY` must be set. The call can take several minutes and may retry on Gemini `429` quota errors.
+
+Re-run the same `POST` when:
+
+- The vector table is empty (first local setup, or a new Postgres volume)
+- You change `EMBEDDING_CONFIG_PATH` / `server/config/embedding.yaml` (provider or model)
+- The NetworkX allowlist of supported functions changes
+
+Override the YAML path in `.env` if needed:
+
+```bash
+EMBEDDING_CONFIG_PATH=server/config/embedding.yaml
+```
 
 ### Run with Docker
 
