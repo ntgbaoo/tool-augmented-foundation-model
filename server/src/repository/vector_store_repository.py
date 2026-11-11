@@ -44,3 +44,15 @@ class VectorStoreRepositoryBase(
         Returns:
             list[TVectorStoreEntry]: Nearest neighbors ordered by similarity.
         """
+
+    @abstractmethod
+    def count(self) -> int:
+        r"""Return the number of documents in the vector store.
+
+        Returns:
+            int: Stored row count.
+        """
+
+    @abstractmethod
+    def truncate(self) -> None:
+        r"""Remove all documents from the vector store."""

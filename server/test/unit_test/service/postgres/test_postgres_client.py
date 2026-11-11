@@ -1,8 +1,14 @@
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import psycopg
 import pytest
-from server.src.service.postgres.postgres_client import PostgresClient
+from pgvector import Vector
+from server.src.service.postgres.postgres_client import (
+    PostgresClient,
+    _register_pgvector,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -50,6 +56,22 @@ def test_normalize_row_converts_uuid_values_to_strings(
     assert isinstance(normalized['prompt_request_id'], str)
     assert normalized['prompt'] == 'hello'
     assert normalized['count'] == 1
+
+
+def test_normalize_row_converts_pgvector_to_float_list() -> None:
+    row_id = uuid4()
+    row = SimpleNamespace(
+        _mapping={
+            'document_embedding_id': row_id,
+            'embedding': Vector([0.5, 1.0, -2.0]),
+        }
+    )
+
+    normalized = PostgresClient._normalize_row(row)
+
+    assert normalized['document_embedding_id'] == str(row_id)
+    assert normalized['embedding'] == [0.5, 1.0, -2.0]
+    assert isinstance(normalized['embedding'], list)
 
 
 @patch('server.src.service.postgres.postgres_client.create_engine')
@@ -232,6 +254,40 @@ def test_init_registers_pgvector_on_connect(
     dbapi_connection = MagicMock()
     listener(dbapi_connection, None)
     mock_register_vector.assert_called_once_with(dbapi_connection)
+
+
+@patch('server.src.service.postgres.postgres_client.register_vector')
+def test_register_pgvector_creates_extension_when_type_missing(
+    mock_register_vector: MagicMock,
+) -> None:
+    connection = MagicMock()
+    connection.autocommit = False
+    cursor = MagicMock()
+    connection.cursor.return_value.__enter__.return_value = cursor
+    mock_register_vector.side_effect = [
+        psycopg.ProgrammingError('vector type not found in the database'),
+        None,
+    ]
+
+    _register_pgvector(connection, None)
+
+    cursor.execute.assert_called_once_with('CREATE EXTENSION IF NOT EXISTS vector')
+    assert mock_register_vector.call_count == 2
+    assert connection.autocommit is False
+
+
+@patch('server.src.service.postgres.postgres_client.register_vector')
+def test_register_pgvector_reraises_unrelated_programming_error(
+    mock_register_vector: MagicMock,
+) -> None:
+    connection = MagicMock()
+    connection.autocommit = False
+    mock_register_vector.side_effect = psycopg.ProgrammingError('syntax error')
+
+    with pytest.raises(psycopg.ProgrammingError, match='syntax error'):
+        _register_pgvector(connection, None)
+
+    connection.cursor.assert_not_called()
 
 
 @patch('server.src.service.postgres.postgres_client.create_engine')

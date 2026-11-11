@@ -3,7 +3,7 @@ from collections.abc import Callable
 from pydantic import BaseModel, ConfigDict
 from server.src.exception.llm_exception import LLMUnknownAgentRuntimeConfigException
 from server.src.service.llm.chain.base import ChainType
-from server.src.service.llm.model.model_hyperparameters import ModelSpec
+from server.src.service.llm.model.model_spec import LLMModelSpec
 
 
 class AgentRuntimeConfiguration(BaseModel):
@@ -16,7 +16,7 @@ class AgentRuntimeConfiguration(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    model_spec: ModelSpec
+    model_spec: LLMModelSpec
     chain_type: ChainType
 
 
@@ -68,7 +68,7 @@ def register_agent_runtime_config(
         @register_agent_runtime_config('gemini-flash-lite')
         def gemini_flash_lite() -> AgentRuntimeConfiguration:
             return AgentRuntimeConfiguration(
-                model_spec=ModelSpec(...),
+                model_spec=LLMModelSpec(...),
                 chain_type=ChainType.SIMPLE_CHAIN,
             )
     """

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from server.src.global_config import GlobalConfig
-from server.src.service.llm.model.model_hyperparameters import ModelProvider
+from server.src.service.llm.model.model_spec import LLMModelProvider
 
 
 @dataclass(frozen=True)
@@ -22,5 +22,5 @@ class LLMCredentials:
     def from_global_config(cls, global_config: GlobalConfig) -> 'LLMCredentials':
         return cls(api_keys=dict(global_config.llm_api_key_vault))
 
-    def get_api_key(self, provider: ModelProvider) -> str:
+    def get_api_key(self, provider: LLMModelProvider) -> str:
         return self.api_keys.get(provider.value, '')

@@ -3,6 +3,8 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 import pytest
+from pgvector import Vector
+from server.src.exception.postgres_exception import PostgresException
 from server.src.model.document_embedding_model import (
     NetworkXFunctionDocEmbeddedDocument,
     NetworkXFunctionDocModel,
@@ -58,7 +60,7 @@ def test_upsert_returns_models(
     assert 'EXCLUDED.function_document' in sql
     assert params_list[0]['function_name'] == 'pagerank'
     assert params_list[0]['function_document'] == 'Compute PageRank for G.'
-    assert params_list[0]['embedding'] == [0.1, 0.2, 0.3]
+    assert params_list[0]['embedding'] == Vector([0.1, 0.2, 0.3])
 
 
 def test_upsert_returns_empty_list_when_no_documents(
@@ -91,7 +93,7 @@ def test_search_returns_models(
     assert 'networkX_function_doc_vector_store' in sql
     assert '<=>' in sql
     assert 'function_document AS document' in sql
-    assert params['query_embedding'] == query
+    assert params['query_embedding'] == Vector(query)
     assert params['top_k'] == 3
 
 
@@ -105,3 +107,36 @@ def test_search_uses_default_top_k(
 
     _, params = postgres_client.execute_and_fetch_all.call_args.args
     assert params['top_k'] == 5
+
+
+def test_count_reads_row_count_alias(
+    repository: NetworkXFunctionDocVectorStorePostgres,
+    postgres_client: MagicMock,
+) -> None:
+    postgres_client.execute_and_fetch_one.return_value = {'row_count': 7}
+
+    assert repository.count() == 7
+    sql = postgres_client.execute_and_fetch_one.call_args.args[0]
+    assert 'COUNT(*) AS row_count' in sql
+    assert 'networkX_function_doc_vector_store' in sql
+
+
+def test_count_raises_when_fetch_returns_none(
+    repository: NetworkXFunctionDocVectorStorePostgres,
+    postgres_client: MagicMock,
+) -> None:
+    postgres_client.execute_and_fetch_one.return_value = None
+
+    with pytest.raises(PostgresException):
+        repository.count()
+
+
+def test_truncate_executes_truncate_sql(
+    repository: NetworkXFunctionDocVectorStorePostgres,
+    postgres_client: MagicMock,
+) -> None:
+    repository.truncate()
+
+    sql = postgres_client.execute.call_args.args[0]
+    assert 'TRUNCATE TABLE' in sql
+    assert 'networkX_function_doc_vector_store' in sql

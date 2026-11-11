@@ -4,7 +4,9 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 
-class ModelProvider(str, Enum):
+class LLMModelProvider(str, Enum):
+    """Registered vendors for chat/completion LLMs."""
+
     GEMINI = 'gemini'
     # Use Gemini only for now since Gemini offers free tier for development.
     # OPENAI = "openai"
@@ -21,7 +23,7 @@ class GeminiModel(str, Enum):
     GEMINI_3_1_FLASH_PRO_PLUS = 'gemini-3.1-flash-pro-plus'
 
 
-class ModelSpec(BaseModel):
+class LLMModelSpec(BaseModel):
     """Model specification for LLM models.
 
     Attributes:
@@ -31,7 +33,7 @@ class ModelSpec(BaseModel):
         max_tokens: The maximum number of tokens for the model.
     """
 
-    provider: ModelProvider
+    provider: LLMModelProvider
     model_name: str = Field(..., min_length=1)
     temperature: float = Field(..., ge=0.0, le=1.0)
     max_tokens: Optional[int] = None

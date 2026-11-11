@@ -4,6 +4,7 @@ from pathlib import Path
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
+from server.src.service.llm.embedding.model_spec import EmbeddingModelSpec
 
 VALID_LOG_LEVELS = frozenset({'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'})
 DEFAULT_LOG_LEVEL = 'DEBUG'
@@ -68,6 +69,11 @@ class GlobalConfig:
             'ORCHESTRATOR_AGENT_RUNTIME_CONFIG', 'gemini_simple_chain'
         )
 
+        # Embedding model spec (YAML with provider and model)
+        self.embedding_config_path = Path(
+            os.getenv('EMBEDDING_CONFIG_PATH', 'server/config/embedding.yaml')
+        )
+
         # Pretrain models path
         self.pretrain_models_path = Path(
             os.getenv('PRETRAIN_MODELS_PATH', 'server/pretrain_models')
@@ -100,6 +106,20 @@ class GlobalConfig:
             f'postgresql+psycopg://{self.db_user}:{password}'
             f'@{self.db_host}:{self.db_port}/{self.db_name}'
         )
+
+    @property
+    def embedding_model_spec(self) -> EmbeddingModelSpec:
+        r"""Load the embedding provider and model from ``embedding_config_path``.
+
+        Returns:
+            EmbeddingModelSpec: Validated spec from the YAML file.
+
+        Raises:
+            FileNotFoundError: If ``embedding_config_path`` does not exist.
+            ValueError: If the YAML is not a mapping or the provider/model is
+                unsupported.
+        """
+        return EmbeddingModelSpec.from_yaml(self.embedding_config_path)
 
     @property
     def llm_api_key_vault(self) -> dict[str, str]:

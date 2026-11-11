@@ -2,14 +2,22 @@ from functools import lru_cache
 
 import redis
 from server.src.global_config import GlobalConfig
+from server.src.service.embedding.networkX_function_embedding_client import (
+    NetworkXFunctionsEmbeddingAPIClient,
+)
+from server.src.service.graph.networkX_api_client import NetworkXAPIClient
 from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.chain.simple_chain import SimpleChainBuilder
 from server.src.service.llm.credentials import LLMCredentials
+from server.src.service.llm.embedding.factory import create_embeddings
 from server.src.service.llm.llm_service import LLMService
 from server.src.service.llm.tool.registry import ToolRegistry
 from server.src.service.media_artifacts.s3 import S3Client
 from server.src.service.postgres.media_repository import (
     MediaRepositoryPostgres,
+)
+from server.src.service.postgres.networkX_function_doc_vector_store import (
+    NetworkXFunctionDocVectorStorePostgres,
 )
 from server.src.service.postgres.postgres_client import PostgresClient
 from server.src.service.postgres.prompt_repository import PromptRepositoryPostgres
@@ -35,13 +43,6 @@ class ServiceContainer:
             region_name=global_config.aws_region_name,
         )
 
-        # Tool Registry
-        self.tool_registry = ToolRegistry(
-            pretrain_models_path=global_config.pretrain_models_path,
-            s3_client=self.s3_client,
-            global_config=global_config,
-        )
-
         # LLM Services
         llm_credentials = LLMCredentials.from_global_config(global_config)
         self.chain_factory = ChainFactory(
@@ -53,6 +54,37 @@ class ServiceContainer:
 
         # Redis client
         self.redis_client = redis.Redis.from_url(self.global_config.celery_broker_url)
+
+        # Vector store
+        self.networkX_function_doc_vector_store = (
+            NetworkXFunctionDocVectorStorePostgres(self.postgres_client)
+        )
+
+        # NetworkX
+        self.networkX_api_client = NetworkXAPIClient()
+
+        # Embedding model (spec loaded from YAML via GlobalConfig)
+        self.embedding_model = create_embeddings(
+            global_config.embedding_model_spec,
+            llm_credentials,
+        )
+
+        # Embedding API client
+        self.networkX_functions_embedding_api_client = NetworkXFunctionsEmbeddingAPIClient(
+            networkX_function_doc_vector_store=self.networkX_function_doc_vector_store,
+            networkX_api_client=self.networkX_api_client,
+            embedder=self.embedding_model,
+        )
+
+        # Tool Registry
+        self.tool_registry = ToolRegistry(
+            pretrain_models_path=global_config.pretrain_models_path,
+            s3_client=self.s3_client,
+            global_config=global_config,
+            networkX_function_doc_vector_store=self.networkX_function_doc_vector_store,
+            embedding_model=self.embedding_model,
+            networkX_api_client=self.networkX_api_client,
+        )
 
     @classmethod
     @lru_cache(maxsize=1)

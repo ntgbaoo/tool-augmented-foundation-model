@@ -26,6 +26,18 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
         patch(
             'server.src.service.service_container.redis.Redis.from_url'
         ) as mock_redis,
+        patch(
+            'server.src.service.service_container.NetworkXFunctionDocVectorStorePostgres'
+        ) as mock_vector_store_cls,
+        patch(
+            'server.src.service.service_container.NetworkXFunctionsEmbeddingAPIClient'
+        ),
+        patch(
+            'server.src.service.service_container.create_embeddings'
+        ) as mock_create_embeddings,
+        patch(
+            'server.src.service.service_container.NetworkXAPIClient'
+        ) as mock_nx_client_cls,
     ):
         mock_credentials.from_global_config.return_value = MagicMock()
         mock_s3_instance = MagicMock()
@@ -34,6 +46,12 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
         mock_registry_cls.return_value = mock_registry_instance
         mock_redis_instance = MagicMock()
         mock_redis.return_value = mock_redis_instance
+        mock_vector_store = MagicMock()
+        mock_vector_store_cls.return_value = mock_vector_store
+        mock_embedding_model = MagicMock()
+        mock_create_embeddings.return_value = mock_embedding_model
+        mock_nx_client = MagicMock()
+        mock_nx_client_cls.return_value = mock_nx_client
         container = ServiceContainer(mock_config)
 
     mock_redis.assert_called_once_with('redis://localhost:6379/0')
@@ -46,6 +64,13 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
         pretrain_models_path=tmp_path / 'pretrain_models',
         s3_client=mock_s3_instance,
         global_config=mock_config,
+        networkX_function_doc_vector_store=mock_vector_store,
+        embedding_model=mock_embedding_model,
+        networkX_api_client=mock_nx_client,
+    )
+    mock_create_embeddings.assert_called_once_with(
+        mock_config.embedding_model_spec,
+        mock_credentials.from_global_config.return_value,
     )
     assert container.s3_client is mock_s3_instance
     assert container.tool_registry is mock_registry_instance

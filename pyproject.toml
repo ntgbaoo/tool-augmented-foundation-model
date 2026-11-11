@@ -29,6 +29,7 @@ dependencies = [
     "pytest-testmon>=2.2.0",
     "pytest-xdist>=3.8.0",
     "python-dotenv>=1.2.2",
+    "pyyaml>=6.0.3",
     "redis>=6.4.0",
     "ruff>=0.16.1",
     "sqlalchemy>=2.0.52",
@@ -38,6 +39,7 @@ dependencies = [
     "torchvision>=0.28.0,<0.29",
     "transformers>=5.16.1",
     "types-networkx>=3.6.1.20260911",
+    "types-pyyaml>=6.0.12",
     "ultralytics>=8.4.130",
     "uvicorn>=0.52.1",
 ]

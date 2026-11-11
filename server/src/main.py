@@ -4,6 +4,7 @@ import os
 import uvicorn
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from server.src.controller.embedding_controller import EmbeddingController
 from server.src.controller.health_check_controller import HealthyCheckController
 from server.src.controller.prompt_controller import PromptController
 from server.src.controller.prompt_response_streaming_controller import (
@@ -24,6 +25,7 @@ def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
     builder = SchemaBuilder(postgres_client)
 
     files = [
+        f'{schema_prefix}vector_extension.sql',
         f'{schema_prefix}prompt_request.sql',
         f'{schema_prefix}prompt_event.sql',
         f'{schema_prefix}prompt_response.sql',
@@ -74,6 +76,7 @@ def create_app() -> FastAPI:
             redis_client=service_container.redis_client,
             prompt_repository=service_container.prompt_repository,
         ),
+        EmbeddingController(service_container.networkX_functions_embedding_api_client),
     ]
 
     for controller in controllers:

@@ -1,3 +1,5 @@
+from pgvector import Vector
+from server.src.exception.postgres_exception import PostgresException
 from server.src.model.document_embedding_model import (
     NetworkXFunctionDocEmbeddedDocument,
     NetworkXFunctionDocModel,
@@ -58,7 +60,7 @@ class NetworkXFunctionDocVectorStorePostgres(
             {
                 'function_name': embedding_model.function_name,
                 'function_document': embedding_model.document,
-                'embedding': embedding_model.embedding,
+                'embedding': Vector(embedding_model.embedding),
             }
             for embedding_model in documents
         ]
@@ -74,8 +76,8 @@ class NetworkXFunctionDocVectorStorePostgres(
         r"""Find NetworkX function docs nearest to a query embedding.
 
         Args:
-            query_embedding (list[float]): Query vector (768 dimensions for the
-                current schema).
+            query_embedding (list[float]): Query vector; dimension must match
+                the pgvector column.
             top_k (int): Maximum number of matches to return.
 
         Returns:
@@ -94,6 +96,32 @@ class NetworkXFunctionDocVectorStorePostgres(
         """
         rows = self._postgres_client.execute_and_fetch_all(
             sql,
-            {'query_embedding': query_embedding, 'top_k': top_k},
+            {'query_embedding': Vector(query_embedding), 'top_k': top_k},
         )
         return [NetworkXFunctionDocModel.model_validate(r) for r in rows]
+
+    def count(self) -> int:
+        r"""Return the number of rows in the NetworkX function doc vector table.
+
+        Returns:
+            int: Row count in ``networkX_function_doc_vector_store``.
+
+        Raises:
+            PostgresException: If the count query returns no row.
+        """
+        sql = f"""
+        SELECT COUNT(*) AS row_count FROM {TABLE}
+        """
+        row = self._postgres_client.execute_and_fetch_one(sql)
+        if row is None:
+            raise PostgresException(
+                f'COUNT(*) returned no row for {TABLE}',
+            )
+        return int(row['row_count'])
+
+    def truncate(self) -> None:
+        r"""Remove all rows from the NetworkX function doc vector table."""
+        sql = f"""
+        TRUNCATE TABLE {TABLE}
+        """
+        self._postgres_client.execute(sql)
