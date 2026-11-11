@@ -10,13 +10,13 @@ from server.src.service.llm.config.register import (
     list_agent_runtime_config_names,
     register_agent_runtime_config,
 )
-from server.src.service.llm.model.model_hyperparameters import ModelProvider, ModelSpec
+from server.src.service.llm.model.model_spec import LLMModelProvider, LLMModelSpec
 
 
 def _agent_runtime_config() -> AgentRuntimeConfiguration:
     return AgentRuntimeConfiguration(
-        model_spec=ModelSpec(
-            provider=ModelProvider.GEMINI,
+        model_spec=LLMModelSpec(
+            provider=LLMModelProvider.GEMINI,
             model_name='gemini-3.1-flash-lite',
             temperature=0.2,
             max_tokens=1000,

@@ -1,13 +1,13 @@
 from unittest.mock import MagicMock, patch
 
 from server.src.service.llm.credentials import LLMCredentials
-from server.src.service.llm.model.model_hyperparameters import ModelProvider, ModelSpec
+from server.src.service.llm.model.model_spec import LLMModelProvider, LLMModelSpec
 from server.src.service.llm.model.providers.gemini import GeminiLLMProvider
 
 
 def test_build_model_creates_chat_google_generative_ai() -> None:
-    spec = ModelSpec(
-        provider=ModelProvider.GEMINI,
+    spec = LLMModelSpec(
+        provider=LLMModelProvider.GEMINI,
         model_name='gemini-3.1-flash-lite',
         temperature=0.5,
         max_tokens=256,

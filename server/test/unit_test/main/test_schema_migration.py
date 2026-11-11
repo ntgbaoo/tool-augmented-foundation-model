@@ -13,5 +13,8 @@ def test_schema_and_migrate_db_registers_schema_files(
 
     schema_and_migrate_db(postgres_client)
 
-    assert mock_builder.register.call_count == 4
+    assert mock_builder.register.call_count == 6
+    registered = [call.args[0] for call in mock_builder.register.call_args_list]
+    assert registered[0].endswith('vector_extension.sql')
+    assert registered[-1].endswith('networkX_function_doc_vector_store.sql')
     mock_builder.build.assert_called_once_with()

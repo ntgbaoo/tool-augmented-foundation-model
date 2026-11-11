@@ -3,21 +3,70 @@ import uuid
 from contextlib import contextmanager
 from typing import Any, Optional, Sequence
 
+import psycopg
+from pgvector import Vector
+from pgvector.psycopg import register_vector
 from server.src.exception.postgres_exception import PostgresException
-from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, event, text
 from sqlalchemy.engine import Row
 
 DEFAULT_POOL_SIZE = 5
 DEFAULT_MAX_OVERFLOW = 5
+_VECTOR_TYPE_MISSING = 'vector type not found'
+
+
+def _register_pgvector(dbapi_connection: Any, _connection_record: Any) -> None:
+    r"""Register the pgvector type, creating the extension when it is absent.
+
+    ``register_vector`` looks up the ``vector`` type as soon as the connection
+    opens, which is before schema SQL can run ``CREATE EXTENSION``.
+    """
+    try:
+        register_vector(dbapi_connection)
+    except psycopg.ProgrammingError as exc:
+        if _VECTOR_TYPE_MISSING not in str(exc):
+            raise
+        previous_autocommit = dbapi_connection.autocommit
+        dbapi_connection.autocommit = True
+        try:
+            with dbapi_connection.cursor() as cursor:
+                cursor.execute('CREATE EXTENSION IF NOT EXISTS vector')
+        finally:
+            dbapi_connection.autocommit = previous_autocommit
+        register_vector(dbapi_connection)
 
 
 class PostgresClient:
+    r"""SQLAlchemy-backed Postgres access with connection pooling.
+
+    Registers pgvector types on each new DBAPI connection so ``vector`` columns
+    bind and deserialize as Python sequences.
+
+    Args:
+        database_url (str): SQLAlchemy URL (for example ``postgresql+psycopg://...``).
+    """
+
     @staticmethod
     def _normalize_row(row: Row) -> dict[str, Any]:
-        return {
-            key: str(value) if isinstance(value, uuid.UUID) else value
-            for key, value in row._mapping.items()
-        }
+        r"""Convert a SQLAlchemy row into JSON-friendly Python values.
+
+        Args:
+            row (Row): Mapping of column names to driver values.
+
+        Returns:
+            dict[str, Any]: UUID values as strings and pgvector ``Vector`` values
+            as ``list[float]``.
+        """
+        normalized_row: dict[str, Any] = {}
+        for key, value in row._mapping.items():
+            if isinstance(value, uuid.UUID):
+                normalized_row[key] = str(value)
+            elif isinstance(value, Vector):
+                normalized_row[key] = value.to_list()
+            else:
+                normalized_row[key] = value
+
+        return normalized_row
 
     def __init__(self, database_url: str):
         self._engine: Engine = create_engine(
@@ -27,6 +76,9 @@ class PostgresClient:
             pool_pre_ping=True,
         )
         logging.info('PostgresClient: engine initialized')
+
+        event.listens_for(self._engine, 'connect')(_register_pgvector)
+        logging.info('PostgresClient: registered vector functionality')
 
     def execute(
         self,

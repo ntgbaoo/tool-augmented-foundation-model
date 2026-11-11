@@ -16,7 +16,7 @@ from server.src.exception.llm_exception import (
 from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.chain.base import ChainType
 from server.src.service.llm.llm_service import LLMService
-from server.src.service.llm.model.model_hyperparameters import ModelProvider, ModelSpec
+from server.src.service.llm.model.model_spec import LLMModelProvider, LLMModelSpec
 from server.src.service.llm.prompt_templates.system_prompt import multimodal_prompt
 from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
 from server.src.service.media_artifacts.runtime_media_repository import (
@@ -24,9 +24,9 @@ from server.src.service.media_artifacts.runtime_media_repository import (
 )
 
 
-def _model_spec() -> ModelSpec:
-    return ModelSpec(
-        provider=ModelProvider.GEMINI,
+def _model_spec() -> LLMModelSpec:
+    return LLMModelSpec(
+        provider=LLMModelProvider.GEMINI,
         model_name='gemini-3.1-flash-lite',
         temperature=0.7,
     )

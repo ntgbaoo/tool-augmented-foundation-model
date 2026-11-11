@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable
 from enum import Enum
 from typing import Generic, List, Optional, Type, TypeVar
 
@@ -39,7 +40,11 @@ class ControllerBase(ABC, Generic[TRequest]):
     def methods(self) -> List[str]: ...
 
     @abstractmethod
-    def handle(self, request: TRequest) -> JSONResponse | StreamingResponse: ...
+    def handle(
+        self, request: TRequest
+    ) -> (
+        JSONResponse | StreamingResponse | Awaitable[JSONResponse | StreamingResponse]
+    ): ...
 
 
 class StreamingControllerBase(ControllerBase[TRequest]):
