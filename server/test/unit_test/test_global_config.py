@@ -3,6 +3,10 @@ from unittest.mock import patch
 
 import server.src.global_config as global_config_module
 from server.src.global_config import DEFAULT_LOG_LEVEL, GlobalConfig
+from server.src.service.llm.embedding.model_spec import (
+    EmbeddingModelProvider,
+    GeminiEmbeddingModel,
+)
 
 
 def _reset_global_config() -> None:
@@ -75,6 +79,45 @@ def test_global_config_s3_defaults(monkeypatch) -> None:
     assert config.s3_bucket_name == ''
     assert config.aws_region_name == ''
     assert config.published_media_s3_prefix == 'local/published_media'
+
+
+def test_global_config_embedding_config_path_default(monkeypatch) -> None:
+    _reset_global_config()
+    monkeypatch.delenv('EMBEDDING_CONFIG_PATH', raising=False)
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    assert config.embedding_config_path == Path('server/config/embedding.yaml')
+
+
+def test_global_config_embedding_config_path_from_env(monkeypatch) -> None:
+    _reset_global_config()
+    monkeypatch.setenv('EMBEDDING_CONFIG_PATH', '/tmp/embedding.yaml')
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    assert config.embedding_config_path == Path('/tmp/embedding.yaml')
+
+
+def test_global_config_embedding_model_spec_loads_yaml(
+    monkeypatch, tmp_path: Path
+) -> None:
+    yaml_path = tmp_path / 'embedding.yaml'
+    yaml_path.write_text(
+        'provider: gemini\nmodel: gemini-embedding-2\n',
+        encoding='utf-8',
+    )
+    _reset_global_config()
+    monkeypatch.setenv('EMBEDDING_CONFIG_PATH', str(yaml_path))
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    spec = config.embedding_model_spec
+    assert spec.provider == EmbeddingModelProvider.GEMINI
+    assert spec.model == GeminiEmbeddingModel.GEMINI_2
 
 
 def test_global_config_s3_from_env(monkeypatch) -> None:

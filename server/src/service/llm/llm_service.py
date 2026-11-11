@@ -19,7 +19,7 @@ from server.src.service.graph.graph_runtime_repository import RuntimeGraphReposi
 from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.credentials import LLMCredentials
 from server.src.service.llm.model.factory import create_chat_model
-from server.src.service.llm.model.model_hyperparameters import ModelSpec
+from server.src.service.llm.model.model_spec import LLMModelSpec
 from server.src.service.llm.prompt_templates.system_prompt import multimodal_prompt
 from server.src.service.llm.StreamingUpdatePublisher import StreamingUpdatePublisher
 from server.src.service.llm.tool.runtime import MultimodalAgentState, ToolRuntimeContext
@@ -42,11 +42,11 @@ class LLMService:
         self._credentials = credentials
         self._chain_factory = chain_factory
 
-    def _get_model(self, spec: ModelSpec) -> BaseChatModel:
+    def _get_model(self, spec: LLMModelSpec) -> BaseChatModel:
         return create_chat_model(spec, self._credentials)
 
     def generate_response(
-        self, prompt: str, spec: ModelSpec, chain_type: ChainType
+        self, prompt: str, spec: LLMModelSpec, chain_type: ChainType
     ) -> str:
         r"""Generate a response from the LLM.
 
@@ -71,7 +71,7 @@ class LLMService:
     def generate_agent_response(
         self,
         prompt: str,
-        spec: ModelSpec,
+        spec: LLMModelSpec,
         tools: Sequence[BaseTool],
         runtime_media_repository: RuntimeMediaRepository,
         prompt_request_id: str,
@@ -85,7 +85,7 @@ class LLMService:
 
         Args:
             prompt (str): User message to send as the initial human turn.
-            spec (ModelSpec): Model provider, name, and generation parameters.
+            spec (LLMModelSpec): Model provider, name, and generation parameters.
             tools (Sequence[BaseTool]): Registered tools exposed to the agent.
             runtime_media_repository (RuntimeMediaRepository): Media loaded for this request.
             prompt_request_id (str): Correlation id for logging and S3 publish paths.

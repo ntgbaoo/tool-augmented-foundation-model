@@ -38,3 +38,11 @@ class LLMUnknownAgentRuntimeConfigException(AppError):
     status_code: ClassVar[int] = status.HTTP_500_INTERNAL_SERVER_ERROR
     error_code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
     default_user_error_message: ClassVar[str] = INTERNAL_USER_ERROR_MESSAGE
+
+
+class EmbeddingModelUnsupportedProviderException(AppError):
+    """Raised when the requested Embedding model provider is not registered."""
+
+    status_code: ClassVar[int] = status.HTTP_500_INTERNAL_SERVER_ERROR
+    error_code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
+    default_user_error_message: ClassVar[str] = INTERNAL_USER_ERROR_MESSAGE

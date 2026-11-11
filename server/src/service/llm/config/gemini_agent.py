@@ -3,10 +3,10 @@ from server.src.service.llm.config.register import (
     AgentRuntimeConfiguration,
     register_agent_runtime_config,
 )
-from server.src.service.llm.model.model_hyperparameters import (
+from server.src.service.llm.model.model_spec import (
     GeminiModel,
-    ModelProvider,
-    ModelSpec,
+    LLMModelProvider,
+    LLMModelSpec,
 )
 
 
@@ -19,8 +19,8 @@ class GeminiAgentConfig(AgentRuntimeConfiguration):
         chain_type: The chain type.
     """
 
-    model_spec: ModelSpec = ModelSpec(
-        provider=ModelProvider.GEMINI,
+    model_spec: LLMModelSpec = LLMModelSpec(
+        provider=LLMModelProvider.GEMINI,
         model_name=GeminiModel.GEMINI_3_1_FLASH_LITE,
         temperature=0.2,
         max_tokens=1000,

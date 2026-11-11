@@ -15,10 +15,10 @@ from server.src.model.prompt_model import (
 from server.src.repository.prompt_repository import PromptRepositoryBase
 from server.src.service.llm.chain.base import ChainType
 from server.src.service.llm.config.register import AgentRuntimeConfiguration
-from server.src.service.llm.model.model_hyperparameters import (
+from server.src.service.llm.model.model_spec import (
     GeminiModel,
-    ModelProvider,
-    ModelSpec,
+    LLMModelProvider,
+    LLMModelSpec,
 )
 from server.src.service.llm.StreamingUpdatePublisher import (
     RedisStreamingUpdatePublisher,
@@ -53,8 +53,8 @@ def _media_model(prompt_request_id: str) -> MediaModel:
 
 def _agent_runtime_config() -> AgentRuntimeConfiguration:
     return AgentRuntimeConfiguration(
-        model_spec=ModelSpec(
-            provider=ModelProvider.GEMINI,
+        model_spec=LLMModelSpec(
+            provider=LLMModelProvider.GEMINI,
             model_name=GeminiModel.GEMINI_3_1_FLASH_LITE,
             temperature=0.2,
             max_tokens=1000,

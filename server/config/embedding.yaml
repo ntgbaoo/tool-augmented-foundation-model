@@ -1,0 +1,8 @@
+# Embedding model used for the NetworkX function-doc vector store and the
+# get_networkX_relevant_function tool.
+#
+# The vector dimension must match the pgvector column
+# (server/src/db/schema/networkX_function_doc_vector_store.sql, vector(3072)).
+# Changing the model means re-indexing: POST /embedding/reset.
+provider: gemini
+model: gemini-embedding-001
