@@ -5,6 +5,9 @@
 .gitignore
 .gitattributes
 
+# Frontend has its own build; keep it out of the server image.
+client/
+
 
 # CI
 .codeclimate.yml

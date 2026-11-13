@@ -1,3 +1,5 @@
+# Build from the repo root. pyproject.toml and uv.lock live there, not in server/.
+#   docker build -f server/Dockerfile -t tool-augmented-foundation-model .
 FROM python:3.11-slim
 
 # torch-scatter has no PyG wheel for torch 2.13 CPU yet; uv builds from sdist.

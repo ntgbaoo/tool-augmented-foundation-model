@@ -1,10 +1,13 @@
-.PHONY: infra server worker scheduler flower test artifacts
+.PHONY: infra server worker scheduler flower test artifacts client
 
 infra:
 	docker compose up -d db redis pgadmin
 
 server:
 	uv run python -m server.src.main
+
+client:
+	npm run dev --prefix client
 
 worker:
 	uv run celery -A server.src.celery_app:celery worker --loglevel=info --pool=solo

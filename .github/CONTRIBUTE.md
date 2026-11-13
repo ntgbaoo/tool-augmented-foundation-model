@@ -7,7 +7,8 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 ### Prerequisites
 
 - Python **3.11+** (see `.python-version`)
-- [uv](https://docs.astral.sh/uv/) for dependency management
+- [uv](https://docs.astral.sh/uv/) for Python dependency management
+- Node.js **24** for the client (matches the client Docker image and CI)
 - [Docker](https://www.docker.com/) (optional, for containerized runs and local Postgres)
 - [pre-commit](https://pre-commit.com/) (installed via project dependencies)
 
@@ -17,7 +18,41 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 git clone <repository-url>
 cd tool-augmented-foundation-model
 uv sync
+npm install --prefix client
 ```
+
+### Project layout
+
+The API and the UI are separate projects. Python dependencies stay at the repo root because `pyproject.toml` and `uv.lock` live there. The client has its own `package.json`.
+
+```text
+.
+├── pyproject.toml          # Python dependencies
+├── uv.lock
+├── Makefile                # make server, make client, make infra, ...
+├── docker-compose.yml      # Local Postgres, Redis, pgAdmin
+├── server/                 # FastAPI app and Celery workers
+│   ├── Dockerfile          # API image; build context is the repo root
+│   ├── src/                # controller, service, dto, tasks, db
+│   └── test/
+└── client/                 # Vite + React UI (JavaScript)
+    ├── Dockerfile          # Optional nginx image; not used for S3
+    ├── package.json
+    ├── vite.config.js      # @ alias -> src/
+    ├── .env.example        # VITE_API_BASE_URL
+    └── src/
+        ├── api/            # Calls to the FastAPI server
+        ├── assets/
+        ├── components/     # UI components (shadcn output under components/ui)
+        ├── constants/
+        ├── contexts/
+        ├── hooks/
+        ├── pages/
+        ├── styles/
+        └── utils/
+```
+
+Server checks (Ruff, mypy, pytest) only look at `server/`. Client checks (ESLint, the client Docker build) only look at `client/`.
 
 ### Environment variables
 
@@ -32,6 +67,7 @@ Fill in your local values. See [`env-template.txt`](../env-template.txt) for all
 | Variable                | Description                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | `HTTP_SERVER_PORT`      | FastAPI port (default `8000`)                                                       |
+| `CORS_ALLOWED_ORIGINS`  | Comma-separated browser origins (default `http://localhost:5173`)                   |
 | `WORKER_PER_CORE`       | Uvicorn workers per CPU core (default `1`)                                          |
 | `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (default `DEBUG`)                |
 | `DB_HOST`               | Postgres host (default `localhost`)                                                 |
@@ -96,7 +132,12 @@ make server     # FastAPI app on http://localhost:8000
 make worker     # Celery worker
 make scheduler  # Celery Beat (periodic tasks)
 make flower     # Flower monitoring UI on http://localhost:5555
+make client     # Vite dev server on http://localhost:5173
 ```
+
+`make client` runs `npm run dev` in `client/`. It does not start the API. Copy the client env file once (`cp client/.env.example client/.env`), run `make server` in another terminal, then open http://localhost:5173. The placeholder page calls `GET /health`. The API allows that origin through `CORS_ALLOWED_ORIGINS` (restart `make server` after changing it).
+
+The dev server picks up UI file changes on its own. Stop it with Ctrl+C.
 
 In Cursor/VS Code, use **Command+Shift+P → Tasks: Run Task**:
 
@@ -149,8 +190,15 @@ EMBEDDING_CONFIG_PATH=server/config/embedding.yaml
 Build and run the server image:
 
 ```bash
-docker build -t tool-augmented-foundation-model .
+docker build -f server/Dockerfile -t tool-augmented-foundation-model .
 docker run -p 8000:8000 tool-augmented-foundation-model
+```
+
+You do not need the client image for local dev (`make client`) or for an S3 deploy. S3 serves the static `client/dist` files from `npm run build`. The image is only for running the UI as a container:
+
+```bash
+docker build -t tool-augmented-foundation-model-client client
+docker run -p 8080:80 tool-augmented-foundation-model-client
 ```
 
 Then query:
