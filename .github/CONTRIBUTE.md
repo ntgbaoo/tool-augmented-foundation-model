@@ -39,9 +39,17 @@ The API and the UI are separate projects. Python dependencies stay at the repo r
     ├── Dockerfile          # Optional nginx image; not used for S3
     ├── package.json
     ├── vite.config.js      # @ alias -> src/
+    ├── .env.example        # VITE_API_BASE_URL
     └── src/
+        ├── api/            # Calls to the FastAPI server
+        ├── assets/
         ├── components/     # UI components (shadcn output under components/ui)
-        └── lib/
+        ├── constants/
+        ├── contexts/
+        ├── hooks/
+        ├── pages/
+        ├── styles/
+        └── utils/
 ```
 
 Server checks (Ruff, mypy, pytest) only look at `server/`. Client checks (ESLint, the client Docker build) only look at `client/`.
@@ -59,6 +67,7 @@ Fill in your local values. See [`env-template.txt`](../env-template.txt) for all
 | Variable                | Description                                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | `HTTP_SERVER_PORT`      | FastAPI port (default `8000`)                                                       |
+| `CORS_ALLOWED_ORIGINS`  | Comma-separated browser origins (default `http://localhost:5173`)                   |
 | `WORKER_PER_CORE`       | Uvicorn workers per CPU core (default `1`)                                          |
 | `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (default `DEBUG`)                |
 | `DB_HOST`               | Postgres host (default `localhost`)                                                 |
@@ -126,7 +135,7 @@ make flower     # Flower monitoring UI on http://localhost:5555
 make client     # Vite dev server on http://localhost:5173
 ```
 
-`make client` runs `npm run dev` in `client/`. It does not start the API. Run `make server` (and `make worker` for prompt jobs) in other terminals, then open http://localhost:5173.
+`make client` runs `npm run dev` in `client/`. It does not start the API. Copy the client env file once (`cp client/.env.example client/.env`), run `make server` in another terminal, then open http://localhost:5173. The placeholder page calls `GET /health`. The API allows that origin through `CORS_ALLOWED_ORIGINS` (restart `make server` after changing it).
 
 The dev server picks up UI file changes on its own. Stop it with Ctrl+C.
 

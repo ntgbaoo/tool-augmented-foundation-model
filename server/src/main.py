@@ -3,6 +3,7 @@ import os
 
 import uvicorn
 from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from server.src.controller.embedding_controller import EmbeddingController
 from server.src.controller.health_check_controller import HealthyCheckController
@@ -67,6 +68,13 @@ def create_app() -> FastAPI:
     configure_logging(GLOBAL_CONFIG.log_level)
     service_container = ServiceContainer.get()
     app = FastAPI()
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=GLOBAL_CONFIG.cors_allowed_origins,
+        allow_credentials=True,
+        allow_methods=['*'],
+        allow_headers=['*'],
+    )
     app.add_exception_handler(Exception, global_exception_handler)
 
     controllers = [

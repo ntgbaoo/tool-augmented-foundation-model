@@ -8,6 +8,13 @@ from server.src.service.llm.embedding.model_spec import EmbeddingModelSpec
 
 VALID_LOG_LEVELS = frozenset({'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'})
 DEFAULT_LOG_LEVEL = 'DEBUG'
+DEFAULT_CORS_ALLOWED_ORIGINS = 'http://localhost:5173'
+
+
+def _cors_allowed_origins() -> list[str]:
+    raw = os.getenv('CORS_ALLOWED_ORIGINS', DEFAULT_CORS_ALLOWED_ORIGINS)
+    origins = [origin.strip() for origin in raw.split(',') if origin.strip()]
+    return origins or [DEFAULT_CORS_ALLOWED_ORIGINS]
 
 
 class GlobalConfig:
@@ -40,6 +47,7 @@ class GlobalConfig:
         # App
         self.worker_per_core = int(os.getenv('WORKER_PER_CORE', '1'))
         self.http_server_port = int(os.getenv('HTTP_SERVER_PORT', '8000'))
+        self.cors_allowed_origins = _cors_allowed_origins()
 
         # Celery
         self.celery_broker_url = os.getenv(
