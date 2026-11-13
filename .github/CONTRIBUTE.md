@@ -149,8 +149,15 @@ EMBEDDING_CONFIG_PATH=server/config/embedding.yaml
 Build and run the server image:
 
 ```bash
-docker build -t tool-augmented-foundation-model .
+docker build -f server/Dockerfile -t tool-augmented-foundation-model .
 docker run -p 8000:8000 tool-augmented-foundation-model
+```
+
+The client image is separate. It serves the built UI with nginx:
+
+```bash
+docker build -t tool-augmented-foundation-model-client client
+docker run -p 8080:80 tool-augmented-foundation-model-client
 ```
 
 Then query:

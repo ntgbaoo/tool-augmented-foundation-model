@@ -3,18 +3,22 @@ repos:
     rev: v5.0.0
     hooks:
       - id: end-of-file-fixer
+        exclude: ^client/
       - id: trailing-whitespace
+        exclude: ^client/
   - repo: https://github.com/adrienverge/yamllint.git
     rev: v1.35.1
     hooks:
       - id: yamllint
         name: Lint yaml
+        exclude: ^client/
         args: [-d, '{extends: default, rules: {line-length: disable, document-start: disable, truthy: {level: error}, braces: {max-spaces-inside: 1}}}']
   - repo: https://github.com/PyCQA/autoflake
     rev: v2.3.1
     hooks:
       - id: autoflake
         name: Remove unused imports and variables
+        files: ^server/.*\.py$
         args: [
           --remove-all-unused-imports,
           --remove-unused-variables,
@@ -27,14 +31,17 @@ repos:
     hooks:
       - id: ruff
         name: Ruff Linting
+        files: ^server/.*\.py$
         args: [--fix, --exit-non-zero-on-fix]
       - id: ruff-format
         name: Ruff formatting
+        files: ^server/.*\.py$
   - repo: https://github.com/executablebooks/mdformat
     rev: 0.7.17
     hooks:
       - id: mdformat
         name: Format Markdown
+        exclude: ^client/
         additional_dependencies:
           - mdformat-gfm
           - mdformat_frontmatter
@@ -45,13 +52,14 @@ repos:
     hooks:
       - id: sphinx-lint
         name: Check Sphinx
+        exclude: ^client/
   - repo: local
     hooks:
       - id: pytest
         name: pytest (testmon)
         entry: uv run pytest server/test/ --testmon -o addopts= --no-cov -p no:xdist -q
         language: system
-        always_run: true
+        files: ^(server/|pyproject\.toml|uv\.lock)
         pass_filenames: false
   - repo: local
     hooks:
@@ -59,5 +67,13 @@ repos:
         name: mypy
         entry: uv run mypy server/src
         language: system
-        always_run: true
+        files: ^(server/|pyproject\.toml|uv\.lock)
+        pass_filenames: false
+  - repo: local
+    hooks:
+      - id: client-eslint
+        name: Client ESLint
+        entry: npm --prefix client run lint
+        language: system
+        files: ^client/
         pass_filenames: false
