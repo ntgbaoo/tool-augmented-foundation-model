@@ -1,7 +1,7 @@
 from collections.abc import Iterator
-from typing import List, Optional, Type
+from typing import Annotated, List, Optional, Type
 
-from fastapi import status
+from fastapi import Query, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from redis import Redis
 from server.src.controller.controller_base import HttpMethod, StreamingControllerBase
@@ -57,7 +57,7 @@ class PromptResponseStreamingController(
 
     def handle(
         self,
-        request: PromptStreamingRequest,
+        request: Annotated[PromptStreamingRequest, Query()],
     ) -> StreamingResponse | JSONResponse:
         """Opens an SSE stream for the given prompt request.
 
