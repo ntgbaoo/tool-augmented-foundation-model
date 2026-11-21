@@ -1,6 +1,9 @@
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
 import pytest
+from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from server.src.dto.request.media import ImageMedia
 from server.src.dto.response.prompt_streaming_response import (
@@ -12,6 +15,13 @@ from server.src.dto.response.prompt_streaming_response import (
 from server.src.exception.llm_exception import (
     LLMProviderException,
     LLMUnsupportedChainException,
+)
+from server.src.model.prompt_model import (
+    ConversationModel,
+    PromptRequestModel,
+    PromptRequestResponsePairModel,
+    PromptRequestStatus,
+    PromptResponseModel,
 )
 from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.chain.base import ChainType
@@ -32,6 +42,24 @@ def _model_spec() -> LLMModelSpec:
     )
 
 
+def _empty_conversation() -> ConversationModel:
+    return ConversationModel(conversation_id=str(uuid4()), conversation=[])
+
+
+def _agent_kwargs(**overrides):
+    values = {
+        'prompt': 'hello',
+        'spec': _model_spec(),
+        'tools': [],
+        'runtime_media_repository': RuntimeMediaRepository(),
+        'prompt_request_id': 'prompt-req-1',
+        'conversation': _empty_conversation(),
+        'fingerprint_id': 'fp-1',
+    }
+    values.update(overrides)
+    return values
+
+
 def test_generate_response_returns_chain_output() -> None:
     credentials = MagicMock()
     chain_factory = MagicMock()
@@ -40,7 +68,7 @@ def test_generate_response_returns_chain_output() -> None:
     mock_chain.invoke.return_value = 'generated text'
     chain_factory.create.return_value = mock_chain
 
-    service = LLMService(credentials, chain_factory)
+    service = LLMService(credentials, chain_factory, memory_store=MagicMock())
 
     with patch(
         'server.src.service.llm.llm_service.create_chat_model',
@@ -66,7 +94,7 @@ def test_generate_response_reraises_app_error() -> None:
         'unsupported chain',
     )
 
-    service = LLMService(credentials, chain_factory)
+    service = LLMService(credentials, chain_factory, memory_store=MagicMock())
 
     with patch(
         'server.src.service.llm.llm_service.create_chat_model', return_value=MagicMock()
@@ -85,8 +113,9 @@ def test_generate_agent_response_returns_agent_output() -> None:
     )
     mock_tools = [MagicMock()]
     runtime_media_repository = RuntimeMediaRepository()
+    memory_store = MagicMock()
 
-    service = LLMService(credentials, chain_factory)
+    service = LLMService(credentials, chain_factory, memory_store=memory_store)
 
     with (
         patch(
@@ -99,22 +128,23 @@ def test_generate_agent_response_returns_agent_output() -> None:
         ) as mock_create_agent,
     ):
         result = service.generate_agent_response(
-            'hello',
-            _model_spec(),
-            mock_tools,
-            runtime_media_repository,
-            prompt_request_id='prompt-req-1',
+            **_agent_kwargs(
+                tools=mock_tools,
+                runtime_media_repository=runtime_media_repository,
+            ),
         )
 
     assert result == 'agent reply'
     mock_create_model.assert_called_once_with(_model_spec(), credentials)
-    mock_create_agent.assert_called_once_with(
-        mock_model,
-        tools=mock_tools,
-        state_schema=MultimodalAgentState,
-        context_schema=ToolRuntimeContext,
-        middleware=[multimodal_prompt],
-    )
+    create_kwargs = mock_create_agent.call_args.kwargs
+    assert mock_create_agent.call_args.args == (mock_model,)
+    assert create_kwargs['tools'][0] is mock_tools[0]
+    assert len(create_kwargs['tools']) == 3
+    assert create_kwargs['store'] is memory_store
+    assert create_kwargs['state_schema'] is MultimodalAgentState
+    assert create_kwargs['context_schema'] is ToolRuntimeContext
+    assert isinstance(create_kwargs['middleware'][0], SummarizationMiddleware)
+    assert create_kwargs['middleware'][1] is multimodal_prompt
     stream_args = mock_agent.stream.call_args
     assert stream_args[0][0] == {
         'media_ids': [],
@@ -126,6 +156,9 @@ def test_generate_agent_response_returns_agent_output() -> None:
     assert context.media_repository is runtime_media_repository
     assert isinstance(context.graph_repository, RuntimeGraphRepository)
     assert context.prompt_request_id == 'prompt-req-1'
+    assert stream_args[1]['config'] == {
+        'configurable': {'fingerprint_id': 'fp-1'},
+    }
 
 
 def test_generate_agent_response_passes_runtime_media_ids() -> None:
@@ -143,7 +176,7 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
         ImageMedia(content_type='image/jpeg', data=b'second'),
     )
 
-    service = LLMService(credentials, chain_factory)
+    service = LLMService(credentials, chain_factory, memory_store=MagicMock())
 
     with (
         patch(
@@ -156,11 +189,11 @@ def test_generate_agent_response_passes_runtime_media_ids() -> None:
         ),
     ):
         service.generate_agent_response(
-            'segment the image',
-            _model_spec(),
-            [],
-            runtime_media_repository,
-            prompt_request_id='prompt-req-2',
+            **_agent_kwargs(
+                prompt='segment the image',
+                runtime_media_repository=runtime_media_repository,
+                prompt_request_id='prompt-req-2',
+            ),
         )
 
     stream_args = mock_agent.stream.call_args
@@ -178,7 +211,7 @@ def test_generate_agent_response_wraps_unexpected_errors() -> None:
     mock_agent = MagicMock()
     mock_agent.stream.side_effect = RuntimeError('agent down')
 
-    service = LLMService(credentials, chain_factory)
+    service = LLMService(credentials, chain_factory, memory_store=MagicMock())
 
     with (
         patch(
@@ -195,11 +228,7 @@ def test_generate_agent_response_wraps_unexpected_errors() -> None:
             match='LLMService: Exception occurred for agent prompt',
         ):
             service.generate_agent_response(
-                'hello',
-                _model_spec(),
-                [],
-                RuntimeMediaRepository(),
-                prompt_request_id='prompt-req-3',
+                **_agent_kwargs(prompt_request_id='prompt-req-3'),
             )
 
 
@@ -209,7 +238,7 @@ def test_generate_response_wraps_unexpected_errors() -> None:
     chain_factory.create.return_value = MagicMock()
     chain_factory.create.return_value.invoke.side_effect = RuntimeError('provider down')
 
-    service = LLMService(credentials, chain_factory)
+    service = LLMService(credentials, chain_factory, memory_store=MagicMock())
 
     with patch(
         'server.src.service.llm.llm_service.create_chat_model', return_value=MagicMock()
@@ -221,14 +250,14 @@ def test_generate_response_wraps_unexpected_errors() -> None:
 
 
 def test_parse_message_stream_returns_assistant_text() -> None:
-    service = LLMService(MagicMock(), MagicMock())
+    service = LLMService(MagicMock(), MagicMock(), memory_store=MagicMock())
     chunk = (AIMessageChunk(content='hello'), {})
 
     assert service._parse_message_stream(chunk) == 'hello'
 
 
 def test_parse_message_stream_ignores_tool_messages() -> None:
-    service = LLMService(MagicMock(), MagicMock())
+    service = LLMService(MagicMock(), MagicMock(), memory_store=MagicMock())
     chunk = (
         ToolMessage(content='transcript text', tool_call_id='call-1'),
         {},
@@ -238,7 +267,7 @@ def test_parse_message_stream_ignores_tool_messages() -> None:
 
 
 def test_parse_update_stream_builds_tool_call_events() -> None:
-    service = LLMService(MagicMock(), MagicMock())
+    service = LLMService(MagicMock(), MagicMock(), memory_store=MagicMock())
     update_chunk = {
         'agent': {
             'messages': [
@@ -264,6 +293,51 @@ def test_parse_update_stream_builds_tool_call_events() -> None:
             event_type=PromptStreamEventType.TOOL_CALL,
             reasoning='Transcribing audio',
         ),
+    ]
+
+
+def test_parse_update_stream_skips_none_node_updates() -> None:
+    service = LLMService(MagicMock(), MagicMock(), memory_store=MagicMock())
+
+    events = service._parse_update_stream({'summarization': None, 'tools': None})
+
+    assert events == []
+
+
+def test_prepare_conversation_context_includes_prior_pairs() -> None:
+    service = LLMService(MagicMock(), MagicMock(), memory_store=MagicMock())
+    now = datetime.now(timezone.utc)
+    conversation_id = str(uuid4())
+    conversation = ConversationModel(
+        conversation_id=conversation_id,
+        conversation=[
+            PromptRequestResponsePairModel(
+                index=0,
+                request=PromptRequestModel(
+                    fingerprint_id='fp-1',
+                    prompt_request_id=str(uuid4()),
+                    conversation_id=conversation_id,
+                    prompt='previous question',
+                    status=PromptRequestStatus.COMPLETED,
+                    created_at=now,
+                    updated_at=now,
+                ),
+                response=PromptResponseModel(
+                    prompt_request_id=str(uuid4()),
+                    prompt_response_id=str(uuid4()),
+                    response='previous answer',
+                    created_at=now,
+                ),
+            ),
+        ],
+    )
+
+    messages = service._prepare_conversation_context('current question', conversation)
+
+    assert messages == [
+        HumanMessage(content='previous question'),
+        AIMessage(content='previous answer'),
+        HumanMessage(content='current question'),
     ]
 
 
@@ -297,7 +371,7 @@ def test_generate_agent_response_publishes_stream_events() -> None:
         ],
     )
     publisher = MagicMock()
-    service = LLMService(credentials, chain_factory)
+    service = LLMService(credentials, chain_factory, memory_store=MagicMock())
 
     with (
         patch(
@@ -310,12 +384,10 @@ def test_generate_agent_response_publishes_stream_events() -> None:
         ),
     ):
         result = service.generate_agent_response(
-            'hello',
-            _model_spec(),
-            [],
-            RuntimeMediaRepository(),
-            prompt_request_id='prompt-req-4',
-            streaming_event_update_publisher=publisher,
+            **_agent_kwargs(
+                prompt_request_id='prompt-req-4',
+                streaming_event_update_publisher=publisher,
+            ),
         )
 
     assert result == 'Done'

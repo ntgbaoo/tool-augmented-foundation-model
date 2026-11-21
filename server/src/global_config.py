@@ -116,6 +116,21 @@ class GlobalConfig:
         )
 
     @property
+    def postgres_store_url(self) -> str:
+        """Return a psycopg URL for LangGraph ``PostgresStore``.
+
+        Strips the SQLAlchemy ``+psycopg`` dialect from ``postgres_database_url``.
+
+        Returns:
+            str: ``postgresql://...`` connection string.
+        """
+        return self.postgres_database_url.replace(
+            'postgresql+psycopg://',
+            'postgresql://',
+            1,
+        )
+
+    @property
     def embedding_model_spec(self) -> EmbeddingModelSpec:
         r"""Load the embedding provider and model from ``embedding_config_path``.
 

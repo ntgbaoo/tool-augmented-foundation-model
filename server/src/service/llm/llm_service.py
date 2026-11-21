@@ -1,10 +1,19 @@
 import logging
-from typing import Any, List, Optional, Sequence, cast
+from typing import Any, List, Literal, Optional, Sequence, cast
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    AnyMessage,
+    BaseMessage,
+    HumanMessage,
+)
 from langchain_core.tools import BaseTool
+from langgraph.store.base import BaseStore
+from langmem import create_manage_memory_tool, create_search_memory_tool
 from server.src.dto.response.prompt_streaming_response import (
     CompleteResponseEvent,
     FailedEvent,
@@ -15,6 +24,7 @@ from server.src.dto.response.prompt_streaming_response import (
 )
 from server.src.exception.base import AppError
 from server.src.exception.llm_exception import LLMProviderException
+from server.src.model.prompt_model import ConversationModel
 from server.src.service.graph.graph_runtime_repository import RuntimeGraphRepository
 from server.src.service.llm.chain.base import ChainFactory, ChainType
 from server.src.service.llm.credentials import LLMCredentials
@@ -27,20 +37,33 @@ from server.src.service.media_artifacts.runtime_media_repository import (
     RuntimeMediaRepository,
 )
 
+DEFAULT_SUMMARIZATION_TRIGGER: tuple[Literal['tokens'], int] = ('tokens', 4000)
+DEFAULT_SUMMARIZATION_KEEP: tuple[Literal['messages'], int] = ('messages', 5)
+MEMORY_NAMESPACE = ('memories', '{fingerprint_id}')
+
 
 class LLMService:
-    r"""LLM service for the application.
+    r"""Generate LLM responses, including tool-augmented agent runs.
 
-    This class is responsible for generating responses from the LLM.
+    Agent runs reuse completed conversation turns, compress long histories with
+    ``SummarizationMiddleware``, and persist user memories in ``memory_store``
+    namespaced by fingerprint.
 
-    The service uses the credentials to create a model and then generates a response from the model.
-
-    The response is returned as a string.
+    Args:
+        credentials (LLMCredentials): Provider API keys used to build chat models.
+        chain_factory (ChainFactory): Factory for non-agent chain types.
+        memory_store (BaseStore): LangGraph store for cross-conversation user memories.
     """
 
-    def __init__(self, credentials: LLMCredentials, chain_factory: ChainFactory):
+    def __init__(
+        self,
+        credentials: LLMCredentials,
+        chain_factory: ChainFactory,
+        memory_store: BaseStore,
+    ):
         self._credentials = credentials
         self._chain_factory = chain_factory
+        self._memory_store = memory_store
 
     def _get_model(self, spec: LLMModelSpec) -> BaseChatModel:
         return create_chat_model(spec, self._credentials)
@@ -75,20 +98,25 @@ class LLMService:
         tools: Sequence[BaseTool],
         runtime_media_repository: RuntimeMediaRepository,
         prompt_request_id: str,
+        conversation: ConversationModel,
+        fingerprint_id: str,
         streaming_event_update_publisher: Optional[StreamingUpdatePublisher] = None,
     ) -> str:
         r"""Generate a response using a tool-augmented agent.
 
         Creates a per-request ``RuntimeGraphRepository``, seeds initial agent state
-        with existing media and graph ids, and injects both repositories via
-        ``ToolRuntimeContext`` for tool access and dynamic prompt sections.
+        with existing media, graph ids, and conversation history, and injects both
+        repositories via ``ToolRuntimeContext``. Attaches LangGraph memory tools
+        namespaced by ``fingerprint_id``.
 
         Args:
-            prompt (str): User message to send as the initial human turn.
+            prompt (str): User message to send as the current human turn.
             spec (LLMModelSpec): Model provider, name, and generation parameters.
             tools (Sequence[BaseTool]): Registered tools exposed to the agent.
             runtime_media_repository (RuntimeMediaRepository): Media loaded for this request.
             prompt_request_id (str): Correlation id for logging and S3 publish paths.
+            conversation (ConversationModel): Completed request-response pairs for this chat.
+            fingerprint_id (str): Client fingerprint used as the long-term memory namespace.
             streaming_event_update_publisher (Optional[StreamingUpdatePublisher]): When set,
                 publishes tool-call, delta, and terminal events during the agent stream.
 
@@ -116,18 +144,28 @@ class LLMService:
         model = self._get_model(spec)
         agent = create_agent(
             model,
-            tools=list(tools),
+            tools=self._agent_tools(tools),
+            store=self._memory_store,
             state_schema=MultimodalAgentState,
             context_schema=ToolRuntimeContext,
-            middleware=[multimodal_prompt],
+            middleware=[
+                SummarizationMiddleware(
+                    model=model,
+                    trigger=DEFAULT_SUMMARIZATION_TRIGGER,
+                    keep=DEFAULT_SUMMARIZATION_KEEP,
+                ),
+                multimodal_prompt,
+            ],
         )
         runtime_graph_repository = RuntimeGraphRepository()
+
+        messages = self._prepare_conversation_context(prompt, conversation)
 
         initial_state: MultimodalAgentState = {
             'media_ids': runtime_media_repository.ids(),
             'graph_ids': runtime_graph_repository.ids(),
             'published_media_urls': [],
-            'messages': [HumanMessage(content=prompt)],
+            'messages': cast(list[AnyMessage], messages),
         }
         context = ToolRuntimeContext(
             media_repository=runtime_media_repository,
@@ -140,6 +178,7 @@ class LLMService:
             for mode, chunk in agent.stream(
                 cast(Any, initial_state),
                 context=context,
+                config={'configurable': {'fingerprint_id': fingerprint_id}},
                 stream_mode=['messages', 'updates'],
             ):
                 if mode == 'messages':
@@ -219,7 +258,8 @@ class LLMService:
         """Build tool-call stream events from one ``updates`` stream chunk.
 
         Reads each tool call's ``reason`` argument (user-facing progress text) and
-        skips entries with blank reasons.
+        skips entries with blank reasons. Ignores non-dict chunks and node
+        updates (LangGraph can emit ``None`` for nodes such as summarization).
 
         Args:
             chunk (dict[str, Any]): Node update map from LangGraph ``updates`` mode.
@@ -227,8 +267,13 @@ class LLMService:
         Returns:
             List[ToolCallEvent]: Zero or more events to publish for this chunk.
         """
+        if not isinstance(chunk, dict):
+            return []
+
         tool_call_events = []
         for update in chunk.values():
+            if not isinstance(update, dict):
+                continue
             for message in update.get('messages') or []:
                 for tool_call in getattr(message, 'tool_calls', None) or []:
                     args = dict(tool_call.get('args') or {})
@@ -258,3 +303,40 @@ class LLMService:
         """
         if streaming_event_update_publisher is not None:
             streaming_event_update_publisher.publish(event)
+
+    def _agent_tools(self, tools: Sequence[BaseTool]) -> List[BaseTool]:
+        """Append LangGraph store memory tools namespaced by fingerprint.
+
+        Args:
+            tools (Sequence[BaseTool]): Expert tools from the tool registry.
+
+        Returns:
+            List[BaseTool]: Expert tools plus ``manage_memory`` and ``search_memory``.
+        """
+        return [
+            *tools,
+            create_manage_memory_tool(namespace=MEMORY_NAMESPACE),
+            create_search_memory_tool(namespace=MEMORY_NAMESPACE),
+        ]
+
+    def _prepare_conversation_context(
+        self, prompt: str, conversation: ConversationModel
+    ) -> list[HumanMessage | AIMessage]:
+        """Build agent messages from completed conversation pairs plus the current prompt.
+
+        ``SummarizationMiddleware`` compresses this list when it exceeds the token trigger.
+
+        Args:
+            prompt (str): Current user turn.
+            conversation (ConversationModel): Completed request-response pairs.
+
+        Returns:
+            list[HumanMessage | AIMessage]: Alternating human/AI history followed by
+            the new human message.
+        """
+        messages: list[HumanMessage | AIMessage] = []
+        for pair in conversation.conversation:
+            messages.append(HumanMessage(content=pair.request.prompt))
+            messages.append(AIMessage(content=pair.response.response))
+        messages.append(HumanMessage(content=prompt))
+        return messages

@@ -7,6 +7,7 @@ from server.src.service.service_container import ServiceContainer
 def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
     mock_config = MagicMock()
     mock_config.postgres_database_url = 'postgresql://user:pass@localhost/db'
+    mock_config.postgres_store_url = 'postgresql://user:pass@localhost/db'
     mock_config.pretrain_models_path = tmp_path / 'pretrain_models'
     mock_config.s3_bucket_name = 'test-bucket'
     mock_config.aws_region_name = 'us-east-1'
@@ -16,6 +17,9 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
 
     with (
         patch('server.src.service.service_container.PostgresClient'),
+        patch(
+            'server.src.service.service_container.create_memory_store'
+        ) as mock_create_memory_store,
         patch('server.src.service.service_container.PromptRepositoryPostgres'),
         patch('server.src.service.service_container.MediaRepositoryPostgres'),
         patch('server.src.service.service_container.S3Client') as mock_s3_client_cls,
@@ -52,8 +56,14 @@ def test_service_container_wires_tool_registry(tmp_path: Path) -> None:
         mock_create_embeddings.return_value = mock_embedding_model
         mock_nx_client = MagicMock()
         mock_nx_client_cls.return_value = mock_nx_client
+        mock_memory_store = MagicMock()
+        mock_create_memory_store.return_value = mock_memory_store
         container = ServiceContainer(mock_config)
 
+    mock_create_memory_store.assert_called_once_with(
+        'postgresql://user:pass@localhost/db',
+    )
+    assert container.memory_store is mock_memory_store
     mock_redis.assert_called_once_with('redis://localhost:6379/0')
     assert container.redis_client is mock_redis_instance
     mock_s3_client_cls.assert_called_once_with(

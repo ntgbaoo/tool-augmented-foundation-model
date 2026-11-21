@@ -132,3 +132,19 @@ def test_global_config_s3_from_env(monkeypatch) -> None:
     assert config.s3_bucket_name == 'my-bucket'
     assert config.aws_region_name == 'eu-west-1'
     assert config.published_media_s3_prefix == 'prod/published'
+
+
+def test_postgres_store_url_strips_sqlalchemy_dialect(monkeypatch) -> None:
+    _reset_global_config()
+    monkeypatch.setenv('DB_HOST', 'db.example')
+    monkeypatch.setenv('DB_PORT', '5433')
+    monkeypatch.setenv('DB_USER', 'app')
+    monkeypatch.setenv('DB_PASSWORD', 'p@ss')
+    monkeypatch.setenv('DB_NAME', 'tafm')
+
+    with patch('server.src.global_config.load_dotenv'):
+        config = GlobalConfig()
+
+    assert config.postgres_database_url.startswith('postgresql+psycopg://')
+    assert config.postgres_store_url.startswith('postgresql://')
+    assert '+psycopg' not in config.postgres_store_url

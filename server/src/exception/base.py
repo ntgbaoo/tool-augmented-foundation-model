@@ -11,6 +11,7 @@ class ErrorCode(Enum):
 
     INTERNAL_ERROR = 'INTERNAL_ERROR'
     TASK_TIMEOUT = 'TASK_TIMEOUT'
+    CONVERSATION_NOT_OWNED = 'CONVERSATION_NOT_OWNED'
 
 
 class AppError(Exception):

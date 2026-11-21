@@ -16,6 +16,7 @@ from server.src.service.media_artifacts.s3 import S3Client
 from server.src.service.postgres.media_repository import (
     MediaRepositoryPostgres,
 )
+from server.src.service.postgres.memory_store import create_memory_store
 from server.src.service.postgres.networkX_function_doc_vector_store import (
     NetworkXFunctionDocVectorStorePostgres,
 )
@@ -26,7 +27,8 @@ from server.src.service.postgres.prompt_repository import PromptRepositoryPostgr
 class ServiceContainer:
     r"""Service container for the application.
 
-    This class is responsible for creating and managing the services for the application.
+    Creates repositories, the LangGraph memory store, LLM services, Redis, and
+    the vector store used by the API and Celery workers.
     """
 
     def __init__(self, global_config: GlobalConfig):
@@ -36,6 +38,7 @@ class ServiceContainer:
         self.postgres_client = PostgresClient(global_config.postgres_database_url)
         self.prompt_repository = PromptRepositoryPostgres(self.postgres_client)
         self.media_repository = MediaRepositoryPostgres(self.postgres_client)
+        self.memory_store = create_memory_store(global_config.postgres_store_url)
 
         # S3 client
         self.s3_client = S3Client(
@@ -50,7 +53,11 @@ class ServiceContainer:
                 ChainType.SIMPLE_CHAIN: SimpleChainBuilder(),
             }
         )
-        self.llm_service = LLMService(llm_credentials, self.chain_factory)
+        self.llm_service = LLMService(
+            llm_credentials,
+            self.chain_factory,
+            memory_store=self.memory_store,
+        )
 
         # Redis client
         self.redis_client = redis.Redis.from_url(self.global_config.celery_broker_url)

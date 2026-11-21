@@ -8,6 +8,7 @@ from server.src.dto.request.media import MediaKind
 from server.src.dto.response.prompt_streaming_response import PromptStreamEventType
 from server.src.model.media_model import MediaModel
 from server.src.model.prompt_model import (
+    ConversationModel,
     PromptRequestModel,
     PromptRequestStatus,
     PromptResponseModel,
@@ -32,7 +33,9 @@ from server.src.tasks import prompt_task
 def _prompt_request_model() -> PromptRequestModel:
     now = datetime.now(timezone.utc)
     return PromptRequestModel(
+        fingerprint_id='fp-1',
         prompt_request_id=str(uuid4()),
+        conversation_id=str(uuid4()),
         prompt='hello',
         status=PromptRequestStatus.PROCESSING,
         created_at=now,
@@ -76,6 +79,10 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
 
     prompt_repository = MagicMock(spec=PromptRepositoryBase)
     prompt_repository.get_prompt_request.return_value = prompt_request_model
+    prompt_repository.get_conversation.return_value = ConversationModel(
+        conversation_id=prompt_request_model.conversation_id,
+        conversation=[],
+    )
     prompt_repository.save_prompt_response.return_value = prompt_response_model
 
     media_repository = MagicMock()
@@ -121,7 +128,12 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
 
     assert result == {
         'prompt_request_id': prompt_response_model.prompt_request_id,
+        'conversation_id': prompt_request_model.conversation_id,
     }
+    prompt_repository.get_conversation.assert_called_once_with(
+        fingerprint_id=prompt_request_model.fingerprint_id,
+        conversation_id=prompt_request_model.conversation_id,
+    )
     media_repository.get_media.assert_called_once_with(
         prompt_request_model.prompt_request_id,
     )
@@ -142,6 +154,10 @@ def test_process_prompt_request_returns_json_serializable_dict() -> None:
     assert isinstance(call_kwargs['runtime_media_repository'], RuntimeMediaRepository)
     assert call_kwargs['runtime_media_repository'].ids() == ['image_0']
     assert call_kwargs['prompt_request_id'] == prompt_request_model.prompt_request_id
+    assert call_kwargs['fingerprint_id'] == prompt_request_model.fingerprint_id
+    assert call_kwargs['conversation'].conversation_id == (
+        prompt_request_model.conversation_id
+    )
     assert isinstance(
         call_kwargs['streaming_event_update_publisher'],
         RedisStreamingUpdatePublisher,
@@ -154,6 +170,10 @@ def test_process_prompt_request_publishes_failed_event_on_llm_error() -> None:
 
     prompt_repository = MagicMock(spec=PromptRepositoryBase)
     prompt_repository.get_prompt_request.return_value = prompt_request_model
+    prompt_repository.get_conversation.return_value = ConversationModel(
+        conversation_id=prompt_request_model.conversation_id,
+        conversation=[],
+    )
 
     media_repository = MagicMock()
     media_repository.get_media.return_value = []
