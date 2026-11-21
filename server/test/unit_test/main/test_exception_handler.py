@@ -9,6 +9,7 @@ from server.src.exception.llm_exception import (
     LLMUnsupportedProviderException,
 )
 from server.src.exception.postgres_exception import PostgresException
+from server.src.exception.prompt_exception import ConversationNotOwnedException
 from server.src.exception.task_exception import (
     TASK_TIMEOUT_USER_ERROR_MESSAGE,
     PromptTaskTimeoutException,
@@ -108,6 +109,35 @@ def test_global_exception_handler_returns_500_for_unhandled_errors() -> None:
     assert response.json() == {
         'code': ErrorCode.INTERNAL_ERROR.value,
         'detail': 'Internal server error',
+    }
+
+
+def test_conversation_not_owned_exception_is_bad_request() -> None:
+    exc = ConversationNotOwnedException('unowned conversation')
+
+    assert exc.status_code == status.HTTP_400_BAD_REQUEST
+    assert exc.error_code == ErrorCode.CONVERSATION_NOT_OWNED
+    assert exc.internal_error_message == 'unowned conversation'
+    assert exc.user_error_message == (
+        'Conversation id does not belong to this fingerprint'
+    )
+
+
+def test_global_exception_handler_returns_400_for_unowned_conversation() -> None:
+    app = FastAPI()
+    app.add_exception_handler(Exception, global_exception_handler)
+
+    @app.get('/unowned')
+    def unowned() -> None:
+        raise ConversationNotOwnedException('unowned conversation')
+
+    client = TestClient(app, raise_server_exceptions=False)
+    response = client.get('/unowned')
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json() == {
+        'code': ErrorCode.CONVERSATION_NOT_OWNED.value,
+        'detail': 'Conversation id does not belong to this fingerprint',
     }
 
 

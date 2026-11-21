@@ -40,6 +40,16 @@ class PromptController(ControllerBase[PromptRequest]):
         return [HttpMethod.POST.value]
 
     def handle(self, request: PromptRequest) -> JSONResponse:
+        """Persist the prompt and enqueue the Celery agent task.
+
+        Args:
+            request (PromptRequest): Submit body with fingerprint, prompt, optional
+                conversation id, and media.
+
+        Returns:
+            JSONResponse: ``PromptResponse`` with ``prompt_request_id`` and
+            ``conversation_id``.
+        """
         logging.info('PromptController: Received prompt request: %s', request.prompt)
 
         prompt_request_model, media = self._prompt_repository.initialize_prompt_request(
@@ -59,5 +69,6 @@ class PromptController(ControllerBase[PromptRequest]):
             status_code=status.HTTP_200_OK,
             content=PromptResponse(
                 prompt_request_id=prompt_request_model.prompt_request_id,
+                conversation_id=prompt_request_model.conversation_id,
             ).model_dump(mode='json'),
         )

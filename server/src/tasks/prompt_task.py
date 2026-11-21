@@ -32,7 +32,8 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
         prompt_request_id (str): Id returned from ``POST /prompt/submit``.
 
     Returns:
-        dict[str, str]: JSON-serializable ``PromptResponse`` with ``prompt_request_id``.
+        dict[str, str]: JSON-serializable ``PromptResponse`` with ``prompt_request_id``
+        and ``conversation_id``.
 
     Raises:
         Exception: Re-raised after status is set to ``failed`` and a ``failed`` event
@@ -44,6 +45,10 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
     media_repository = service_container.media_repository
 
     prompt_request_model = prompt_repository.get_prompt_request(prompt_request_id)
+    conversation = prompt_repository.get_conversation(
+        fingerprint_id=prompt_request_model.fingerprint_id,
+        conversation_id=prompt_request_model.conversation_id,
+    )
     media_request_models = media_repository.get_media(prompt_request_id)
 
     logging.info(
@@ -79,6 +84,8 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
             tools=tools,
             runtime_media_repository=runtime_media_repository,
             prompt_request_id=prompt_request_id,
+            conversation=conversation,
+            fingerprint_id=prompt_request_model.fingerprint_id,
             streaming_event_update_publisher=streaming_event_update_publisher,
         )
     except Exception as exc:
@@ -111,4 +118,5 @@ def process_prompt_request(prompt_request_id: str) -> dict[str, str]:
 
     return PromptResponse(
         prompt_request_id=prompt_response_model.prompt_request_id,
+        conversation_id=prompt_request_model.conversation_id,
     ).model_dump(mode='json')

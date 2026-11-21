@@ -10,6 +10,7 @@ from server.src.dto.response.prompt_streaming_response import (
     ResponseDeltaEvent,
 )
 from server.src.exception.postgres_exception import PostgresException
+from server.src.exception.prompt_exception import ConversationNotOwnedException
 from server.src.model.prompt_model import PromptRequestStatus
 from server.src.service.postgres.prompt_repository import PromptRepositoryPostgres
 
@@ -17,7 +18,9 @@ from server.src.service.postgres.prompt_repository import PromptRepositoryPostgr
 def _sample_request_row() -> dict:
     now = datetime.now(timezone.utc)
     return {
+        'fingerprint_id': 'fp-1',
         'prompt_request_id': str(uuid4()),
+        'conversation_id': str(uuid4()),
         'prompt': 'hello',
         'status': PromptRequestStatus.PROCESSING.value,
         'error_message': None,
@@ -84,7 +87,7 @@ def test_initialize_prompt_request_returns_model_and_empty_media(
     postgres_client.execute_and_fetch_one_on.return_value = row
 
     prompt_model, media = repository.initialize_prompt_request(
-        PromptRequest(prompt='hello'),
+        PromptRequest(prompt='hello', fingerprint_id='fp-1'),
     )
 
     assert prompt_model.prompt_request_id == row['prompt_request_id']
@@ -93,7 +96,7 @@ def test_initialize_prompt_request_returns_model_and_empty_media(
     postgres_client.transaction.assert_called_once()
     postgres_client.execute_and_fetch_one_on.assert_called_once()
     _, _, params = postgres_client.execute_and_fetch_one_on.call_args.args
-    assert params == {'prompt': 'hello'}
+    assert params == {'prompt': 'hello', 'fingerprint_id': 'fp-1'}
     postgres_client.executemany_and_fetch_all_on.assert_not_called()
 
 
@@ -109,7 +112,7 @@ def test_initialize_prompt_request_returns_media(
     image = ImageMedia(content_type='image/png', data=b'png-bytes')
 
     prompt_model, media = repository.initialize_prompt_request(
-        PromptRequest(prompt='hello', media=[image]),
+        PromptRequest(prompt='hello', fingerprint_id='fp-1', media=[image]),
     )
 
     assert prompt_model.prompt_request_id == row['prompt_request_id']
@@ -129,7 +132,9 @@ def test_initialize_prompt_request_raises_when_insert_returns_no_row(
     postgres_client.execute_and_fetch_one_on.return_value = None
 
     with pytest.raises(PostgresException, match='Failed to initialize prompt request'):
-        repository.initialize_prompt_request(PromptRequest(prompt='hello'))
+        repository.initialize_prompt_request(
+            PromptRequest(prompt='hello', fingerprint_id='fp-1'),
+        )
 
 
 def test_get_prompt_request_returns_model(
@@ -142,6 +147,8 @@ def test_get_prompt_request_returns_model(
     model = repository.get_prompt_request(row['prompt_request_id'])
 
     assert model.prompt_request_id == row['prompt_request_id']
+    assert model.fingerprint_id == row['fingerprint_id']
+    assert model.conversation_id == row['conversation_id']
 
 
 def test_get_prompt_request_raises_when_row_missing(
@@ -267,3 +274,101 @@ def test_get_all_prompt_events_raises_postgres_exception_when_rows_missing(
 
     with pytest.raises(PostgresException, match='Failed to load prompt events'):
         repository.get_all_prompt_events(str(uuid4()))
+
+
+def test_initialize_prompt_request_reuses_owned_conversation(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    row = _sample_request_row()
+    conversation_id = row['conversation_id']
+    _setup_transaction(postgres_client)
+    postgres_client.execute_and_fetch_one_on.side_effect = [
+        {'prompt_request_id': str(uuid4())},
+        row,
+    ]
+
+    prompt_model, media = repository.initialize_prompt_request(
+        PromptRequest(
+            prompt='hello',
+            fingerprint_id='fp-1',
+            conversation_id=conversation_id,
+        ),
+    )
+
+    assert prompt_model.conversation_id == conversation_id
+    assert media == []
+    assert postgres_client.execute_and_fetch_one_on.call_count == 2
+    ownership_params = postgres_client.execute_and_fetch_one_on.call_args_list[0].args[
+        2
+    ]
+    insert_params = postgres_client.execute_and_fetch_one_on.call_args_list[1].args[2]
+    assert ownership_params == {
+        'conversation_id': conversation_id,
+        'fingerprint_id': 'fp-1',
+    }
+    assert insert_params == {
+        'prompt': 'hello',
+        'fingerprint_id': 'fp-1',
+        'conversation_id': conversation_id,
+    }
+
+
+def test_initialize_prompt_request_rejects_unowned_conversation(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    conversation_id = str(uuid4())
+    _setup_transaction(postgres_client)
+    postgres_client.execute_and_fetch_one_on.return_value = None
+
+    with pytest.raises(ConversationNotOwnedException):
+        repository.initialize_prompt_request(
+            PromptRequest(
+                prompt='hello',
+                fingerprint_id='fp-1',
+                conversation_id=conversation_id,
+            ),
+        )
+
+    postgres_client.execute_and_fetch_one_on.assert_called_once()
+
+
+def test_get_conversation_returns_completed_pairs(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    request_row = _sample_request_row()
+    request_row['status'] = PromptRequestStatus.COMPLETED.value
+    conversation_id = request_row['conversation_id']
+    response_id = str(uuid4())
+    postgres_client.execute_and_fetch_all.return_value = [
+        {
+            **request_row,
+            'req_created_at': request_row['created_at'],
+            'response': 'done',
+            'prompt_response_id': response_id,
+            'res_created_at': request_row['created_at'],
+        },
+    ]
+
+    model = repository.get_conversation('fp-1', conversation_id)
+
+    assert model.conversation_id == conversation_id
+    assert len(model.conversation) == 1
+    assert model.conversation[0].index == 0
+    assert model.conversation[0].request.prompt == 'hello'
+    assert model.conversation[0].response.response == 'done'
+
+
+def test_get_conversation_returns_empty_when_no_completed_pairs(
+    repository: PromptRepositoryPostgres,
+    postgres_client: MagicMock,
+) -> None:
+    conversation_id = str(uuid4())
+    postgres_client.execute_and_fetch_all.return_value = []
+
+    model = repository.get_conversation('fp-1', conversation_id)
+
+    assert model.conversation_id == conversation_id
+    assert model.conversation == []

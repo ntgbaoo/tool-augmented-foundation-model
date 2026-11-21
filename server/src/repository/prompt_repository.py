@@ -7,6 +7,7 @@ from server.src.dto.response.prompt_streaming_response import (
 )
 from server.src.model.media_model import MediaModel
 from server.src.model.prompt_model import (
+    ConversationModel,
     PromptEventModel,
     PromptRequestModel,
     PromptRequestStatus,
@@ -19,13 +20,17 @@ class PromptRepositoryBase(ABC):
     def initialize_prompt_request(
         self, prompt_request: PromptRequest
     ) -> Tuple[PromptRequestModel, List[MediaModel]]:
-        """Initialize a prompt request and return the request id.
+        """Persist a prompt request and its media.
+
+        When ``conversation_id`` is omitted, a new conversation is created.
+        When it is set, the conversation must belong to ``fingerprint_id``.
 
         Args:
-            prompt_request: The prompt request to initialize.
+            prompt_request (PromptRequest): Submit payload including fingerprint
+                and optional conversation id.
 
         Returns:
-            The prompt request uuid.
+            Tuple[PromptRequestModel, List[MediaModel]]: Persisted request and media.
         """
 
     @abstractmethod
@@ -92,4 +97,19 @@ class PromptRepositoryBase(ABC):
 
         Returns:
             List[PromptEventModel]: All stream events for the request in ascending ``seq`` order.
+        """
+
+    @abstractmethod
+    def get_conversation(
+        self, fingerprint_id: str, conversation_id: str
+    ) -> ConversationModel:
+        """Load completed request-response pairs for a conversation.
+
+        Args:
+            fingerprint_id (str): Client fingerprint that owns the conversation.
+            conversation_id (str): Conversation to load.
+
+        Returns:
+            ConversationModel: Completed pairs in chronological order. Empty when
+            the conversation has no completed turns yet.
         """

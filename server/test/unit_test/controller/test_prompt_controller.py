@@ -12,7 +12,9 @@ from server.src.model.prompt_model import PromptRequestModel, PromptRequestStatu
 def _prompt_request_model() -> PromptRequestModel:
     now = datetime.now(timezone.utc)
     return PromptRequestModel(
+        fingerprint_id='fp-1',
         prompt_request_id=str(uuid4()),
+        conversation_id=str(uuid4()),
         prompt='hello',
         status=PromptRequestStatus.PROCESSING,
         created_at=now,
@@ -29,10 +31,13 @@ def test_handle_returns_prompt_request_id_without_waiting_for_task() -> None:
         'server.src.controller.prompt_controller.process_prompt_request.delay',
     ) as mock_delay:
         controller = PromptController(repository)
-        response = controller.handle(PromptRequest(prompt='hello'))
+        response = controller.handle(
+            PromptRequest(prompt='hello', fingerprint_id='fp-1'),
+        )
 
     assert response.status_code == status.HTTP_200_OK
     assert json.loads(response.body) == {
         'prompt_request_id': prompt_request_model.prompt_request_id,
+        'conversation_id': prompt_request_model.conversation_id,
     }
     mock_delay.assert_called_once_with(prompt_request_model.prompt_request_id)

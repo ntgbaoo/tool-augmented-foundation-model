@@ -12,7 +12,9 @@ from server.src.model.prompt_model import (
 def _sample_request_row() -> dict:
     now = datetime.now(timezone.utc)
     return {
+        'fingerprint_id': 'fp-1',
         'prompt_request_id': str(uuid4()),
+        'conversation_id': str(uuid4()),
         'prompt': 'hello',
         'status': PromptRequestStatus.PROCESSING,
         'error_message': None,
