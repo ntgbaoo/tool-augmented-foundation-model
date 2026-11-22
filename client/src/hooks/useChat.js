@@ -3,6 +3,7 @@ import { submitPrompt as defaultSubmitPrompt } from '@/api/prompt'
 import { openPromptStream as defaultOpenPromptStream } from '@/api/promptStream'
 import {
   conversationReducer,
+  conversationReset,
   initialConversationState,
   responseCompleted,
   responseDeltaReceived,
@@ -18,6 +19,7 @@ import {
   VOICE_MESSAGE_LABEL,
 } from '@/constants/chat'
 import { readFileAsBase64, toMediaPayload } from '@/utils/attachments'
+import { getFingerprintId as defaultGetFingerprintId } from '@/utils/fingerprint'
 
 function errorText(error, fallback) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -35,6 +37,7 @@ async function encodeMedia(attachments) {
 export function useChat({
   submitPrompt = defaultSubmitPrompt,
   openPromptStream = defaultOpenPromptStream,
+  getFingerprintId = defaultGetFingerprintId,
 } = {}) {
   const [state, dispatch] = useReducer(
     conversationReducer,
@@ -43,6 +46,8 @@ export function useChat({
   const streamRef = useRef(null)
   const isStreamingRef = useRef(false)
   const isMountedRef = useRef(true)
+  const conversationIdRef = useRef(null)
+  const chatSessionRef = useRef(0)
 
   useEffect(() => {
     isStreamingRef.current = state.isStreaming
@@ -73,6 +78,8 @@ export function useChat({
       const displayText = trimmed || VOICE_MESSAGE_LABEL
 
       const assistantId = crypto.randomUUID()
+      const session = chatSessionRef.current
+      const conversationId = conversationIdRef.current
       isStreamingRef.current = true
       dispatch(
         userMessageAdded({
@@ -84,20 +91,33 @@ export function useChat({
       )
 
       try {
-        const media = await encodeMedia(attachments)
-        const { prompt_request_id: promptRequestId } = await submitPrompt({
+        const [media, fingerprintId] = await Promise.all([
+          encodeMedia(attachments),
+          getFingerprintId(),
+        ])
+        if (!isMountedRef.current || session !== chatSessionRef.current) return
+
+        const {
+          prompt_request_id: promptRequestId,
+          conversation_id: nextConversationId,
+        } = await submitPrompt({
           prompt,
           media,
+          fingerprintId,
+          conversationId,
         })
+        if (!isMountedRef.current || session !== chatSessionRef.current) return
+
+        if (nextConversationId) conversationIdRef.current = nextConversationId
         if (!promptRequestId) {
           throw new Error('The server did not return a prompt request id.')
         }
-        if (!isMountedRef.current) return
 
         dispatch(streamStarted(assistantId))
         streamRef.current?.close()
         streamRef.current = openPromptStream(promptRequestId, {
           onToolCall: (event) => {
+            if (session !== chatSessionRef.current) return
             dispatch(
               toolCallReceived(assistantId, {
                 id: crypto.randomUUID(),
@@ -106,6 +126,7 @@ export function useChat({
             )
           },
           onResponseDelta: (event) => {
+            if (session !== chatSessionRef.current) return
             dispatch(
               responseDeltaReceived(assistantId, {
                 id: crypto.randomUUID(),
@@ -114,9 +135,11 @@ export function useChat({
             )
           },
           onComplete: (event) => {
+            if (session !== chatSessionRef.current) return
             dispatch(responseCompleted(assistantId, event.complete_response ?? ''))
           },
           onFailed: (event) => {
+            if (session !== chatSessionRef.current) return
             dispatch(
               responseFailed(
                 assistantId,
@@ -125,6 +148,7 @@ export function useChat({
             )
           },
           onError: (error) => {
+            if (session !== chatSessionRef.current) return
             dispatch(
               responseFailed(
                 assistantId,
@@ -134,7 +158,7 @@ export function useChat({
           },
         })
       } catch (error) {
-        if (!isMountedRef.current) return
+        if (!isMountedRef.current || session !== chatSessionRef.current) return
         dispatch(
           responseFailed(
             assistantId,
@@ -143,12 +167,22 @@ export function useChat({
         )
       }
     },
-    [openPromptStream, submitPrompt],
+    [getFingerprintId, openPromptStream, submitPrompt],
   )
+
+  const startNewChat = useCallback(() => {
+    chatSessionRef.current += 1
+    streamRef.current?.close()
+    streamRef.current = null
+    conversationIdRef.current = null
+    isStreamingRef.current = false
+    dispatch(conversationReset())
+  }, [])
 
   return {
     messages: state.messages,
     isStreaming: state.isStreaming,
     sendMessage,
+    startNewChat,
   }
 }

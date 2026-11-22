@@ -3,6 +3,7 @@ import { Composer } from '@/components/chat/Composer'
 import { EmptyState } from '@/components/chat/EmptyState'
 import { Logo } from '@/components/chat/Logo'
 import { MessageList } from '@/components/chat/MessageList'
+import { NewChatButton } from '@/components/chat/NewChatButton'
 import { MAX_ATTACHMENTS, MEDIA_KINDS } from '@/constants/chat'
 import { useAttachments } from '@/hooks/useAttachments'
 import { useChat } from '@/hooks/useChat'
@@ -11,12 +12,16 @@ import { convertRecordingToWav } from '@/utils/audio'
 import { createAudioAttachment, revokeAttachmentPreview } from '@/utils/attachments'
 
 export default function ChatPage() {
-  const { messages, isStreaming, sendMessage } = useChat()
+  const { messages, isStreaming, sendMessage, startNewChat } = useChat()
   const { attachments, errors, addFiles, addAttachment, removeAttachment, clear } =
     useAttachments()
   const [text, setText] = useState('')
   const [voiceError, setVoiceError] = useState(null)
   const isEmpty = messages.length === 0
+
+  function handleNewChat() {
+    startNewChat()
+  }
 
   function handleSubmit() {
     const hasAudio = attachments.some(
@@ -91,7 +96,11 @@ export default function ChatPage() {
         </div>
       ) : (
         <>
-          <header className="flex shrink-0 items-center justify-center px-4 py-3">
+          <header className="relative flex shrink-0 items-center justify-center px-4 py-3">
+            <NewChatButton
+              onClick={handleNewChat}
+              className="absolute left-4"
+            />
             <Logo size="sm" />
           </header>
           <MessageList messages={messages} />

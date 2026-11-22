@@ -48,6 +48,8 @@ export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 export const PROMPT_MAX_LENGTH = 1000
 export const PROMPT_PLACEHOLDER = 'Ask anything'
 export const EMPTY_STATE_HEADING = 'Where should we begin?'
+export const FINGERPRINT_STORAGE_KEY = 'fingerprint_id'
+export const NEW_CHAT_LABEL = 'New chat'
 export const THINKING_LABEL = 'Thinking'
 export const AUDIO_RECORDING_PROMPT =
   'Transcribe this audio and respond to the spoken request.'
