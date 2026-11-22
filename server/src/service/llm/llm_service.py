@@ -3,6 +3,9 @@ from typing import Any, List, Literal, Optional, Sequence, cast
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import SummarizationMiddleware
+from langchain.agents.middleware.internal_call_transformer import (
+    INTERNAL_CALL_METADATA_KEY,
+)
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import (
     AIMessage,
@@ -40,6 +43,27 @@ from server.src.service.media_artifacts.runtime_media_repository import (
 DEFAULT_SUMMARIZATION_TRIGGER: tuple[Literal['tokens'], int] = ('tokens', 4000)
 DEFAULT_SUMMARIZATION_KEEP: tuple[Literal['messages'], int] = ('messages', 5)
 MEMORY_NAMESPACE = ('memories', '{fingerprint_id}')
+_SUMMARIZATION_SOURCE = 'summarization'
+
+
+def _is_internal_model_stream(metadata: Any) -> bool:
+    """Return whether a messages chunk is a middleware-internal model call.
+
+    Summarization tags its summary model call with ``lc_source`` and
+    ``lc_internal_call``. Legacy ``stream_mode='messages'`` still emits those
+    tokens. ``InternalCallTransformer`` only hides them from ``run.messages``.
+
+    Args:
+        metadata (Any): LangGraph metadata paired with the streamed message.
+
+    Returns:
+        bool: True when the chunk must not be published as assistant text.
+    """
+    if not isinstance(metadata, dict):
+        return False
+    if metadata.get('lc_source') == _SUMMARIZATION_SOURCE:
+        return True
+    return INTERNAL_CALL_METADATA_KEY in metadata
 
 
 class LLMService:
@@ -234,8 +258,9 @@ class LLMService:
     def _parse_message_stream(self, chunk: tuple[BaseMessage, Any]) -> Optional[str]:
         """Extract user-visible assistant text from one ``messages`` stream chunk.
 
-        Ignores tool-call token chunks, tool/human messages, and empty assistant
-        content so transcription and other tool output are not streamed as deltas.
+        Ignores tool-call token chunks, tool/human messages, empty assistant
+        content, and middleware-internal model calls such as conversation
+        summarization. Those calls are not the user-facing answer.
 
         Args:
             chunk (tuple[BaseMessage, Any]): LangGraph ``(message, metadata)`` pair.
@@ -244,7 +269,9 @@ class LLMService:
             Optional[str]: Assistant text for this chunk, or ``None`` if it should
             not be published.
         """
-        message, _metadata = chunk
+        message, metadata = chunk
+        if _is_internal_model_stream(metadata):
+            return None
         if getattr(message, 'tool_call_chunks', None):
             return None
         # Token stream uses AIMessageChunk (type "AIMessageChunk"), not "ai".

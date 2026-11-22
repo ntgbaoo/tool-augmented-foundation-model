@@ -11,6 +11,7 @@ export const ConversationActionType = {
   RESPONSE_DELTA_RECEIVED: 'RESPONSE_DELTA_RECEIVED',
   RESPONSE_COMPLETED: 'RESPONSE_COMPLETED',
   RESPONSE_FAILED: 'RESPONSE_FAILED',
+  CONVERSATION_RESET: 'CONVERSATION_RESET',
 }
 
 export const initialConversationState = {
@@ -64,6 +65,10 @@ export function responseFailed(assistantId, error) {
     assistantId,
     error,
   }
+}
+
+export function conversationReset() {
+  return { type: ConversationActionType.CONVERSATION_RESET }
 }
 
 function updateAssistant(messages, assistantId, updater) {
@@ -173,6 +178,8 @@ export function conversationReducer(state, action) {
         })),
         isStreaming: false,
       }
+    case ConversationActionType.CONVERSATION_RESET:
+      return initialConversationState
     default:
       return state
   }
