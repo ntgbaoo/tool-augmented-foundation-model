@@ -41,7 +41,7 @@ from server.src.service.media_artifacts.runtime_media_repository import (
 )
 
 DEFAULT_SUMMARIZATION_TRIGGER: tuple[Literal['tokens'], int] = ('tokens', 4000)
-DEFAULT_SUMMARIZATION_KEEP: tuple[Literal['messages'], int] = ('messages', 5)
+DEFAULT_SUMMARIZATION_KEEP: tuple[Literal['messages'], int] = ('messages', 10)
 MEMORY_NAMESPACE = ('memories', '{fingerprint_id}')
 _SUMMARIZATION_SOURCE = 'summarization'
 

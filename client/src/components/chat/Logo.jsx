@@ -9,7 +9,7 @@ const SIZE_CLASS = {
 export function Logo({ size = 'md', className }) {
   return (
     <img
-      src="/logo.png"
+      src={`${import.meta.env.BASE_URL}logo.png`}
       alt="Logo"
       className={cn('object-contain', SIZE_CLASS[size] ?? SIZE_CLASS.md, className)}
     />

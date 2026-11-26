@@ -10,6 +10,8 @@ permissions:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  WEB_BUCKET: ntgbaoo-porfolio
+  WEB_PREFIX: chat
 
 jobs:
   build-and-push:
@@ -42,6 +44,8 @@ jobs:
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
+    outputs:
+      host: ${{ steps.ec2.outputs.host }}
 
     steps:
       - name: Checkout repository
@@ -106,16 +110,49 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           GHCR_USER: ${{ github.repository_owner }}
           GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          CORS_ALLOWED_ORIGINS: http://${{ env.WEB_BUCKET }}.s3-website-${{ secrets.AWS_REGION }}.amazonaws.com
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
         with:
           host: ${{ steps.ec2.outputs.host }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: APP_IMAGE,DB_PASSWORD,GHCR_USER,GHCR_TOKEN
+          command_timeout: 30m
+          envs: APP_IMAGE,DB_PASSWORD,GHCR_USER,GHCR_TOKEN,GOOGLE_API_KEY,CORS_ALLOWED_ORIGINS,AWS_REGION,S3_BUCKET_NAME
           script: |
             set -e
             chmod +x ~/app/scripts/ec2-deploy.sh
             DEPLOY_DIR=~/app ~/app/scripts/ec2-deploy.sh
 
-      - name: Print application URL
+      - name: Print API URL
         run: |
-          echo "Application URL: http://${{ steps.ec2.outputs.host }}:8000/health"
+          echo "API URL: http://${{ steps.ec2.outputs.host }}:8000/health"
+
+  deploy-client:
+    needs: deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Build and publish client to S3
+        env:
+          API_BASE_URL: http://${{ needs.deploy.outputs.host }}:8000
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+        run: bash scripts/deploy-client.sh

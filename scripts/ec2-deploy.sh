@@ -6,6 +6,11 @@ APP_IMAGE="${APP_IMAGE:?APP_IMAGE is required}"
 DB_PASSWORD="${DB_PASSWORD:?DB_PASSWORD is required}"
 GHCR_USER="${GHCR_USER:?GHCR_USER is required}"
 GHCR_TOKEN="${GHCR_TOKEN:?GHCR_TOKEN is required}"
+GOOGLE_API_KEY="${GOOGLE_API_KEY:?GOOGLE_API_KEY is required}"
+CORS_ALLOWED_ORIGINS="${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}"
+AWS_REGION="${AWS_REGION:-us-east-1}"
+S3_BUCKET_NAME="${S3_BUCKET_NAME:-}"
+HEALTH_TIMEOUT_SECONDS="${HEALTH_TIMEOUT_SECONDS:-300}"
 
 install_docker_compose_plugin() {
   if sudo docker compose version >/dev/null 2>&1; then
@@ -51,16 +56,35 @@ cd "${DEPLOY_DIR}"
 cat > .env <<EOF
 APP_IMAGE=${APP_IMAGE}
 HTTP_SERVER_PORT=8000
+LOG_LEVEL=INFO
+CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}
+DB_HOST=db
+DB_PORT=5432
 DB_USER=tool_augmented_foundation_model
 DB_PASSWORD=${DB_PASSWORD}
 DB_NAME=tool_augmented_foundation_model
 CELERY_BROKER_URL=redis://redis:6379/0
 CELERY_RESULT_BACKEND=redis://redis:6379/0
+GOOGLE_API_KEY=${GOOGLE_API_KEY}
+AWS_REGION=${AWS_REGION}
+S3_BUCKET_NAME=${S3_BUCKET_NAME}
+PUBLISHED_MEDIA_S3_PREFIX=prod/published_media
 EOF
+chmod 600 .env
 
 echo "${GHCR_TOKEN}" | sudo docker login ghcr.io -u "${GHCR_USER}" --password-stdin
 sudo docker compose -f docker-compose.prod.yml pull
-sudo docker compose -f docker-compose.prod.yml up -d
+sudo docker compose -f docker-compose.prod.yml up -d --remove-orphans
 
-sleep 10
-curl -f "http://localhost:8000/health"
+deadline=$((SECONDS + HEALTH_TIMEOUT_SECONDS))
+until curl -fsS "http://localhost:8000/health"; do
+  if [ "${SECONDS}" -ge "${deadline}" ]; then
+    echo "Server did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s"
+    sudo docker compose -f docker-compose.prod.yml ps
+    sudo docker compose -f docker-compose.prod.yml logs --tail=100 migrate server
+    exit 1
+  fi
+  sleep 5
+done
+
+sudo docker image prune -f
