@@ -34,10 +34,11 @@ install_docker() {
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io curl
     install_docker_compose_plugin
   elif command -v dnf >/dev/null 2>&1; then
-    sudo dnf install -y docker curl
+    # Amazon Linux 2023 ships curl-minimal; installing curl conflicts with it.
+    sudo dnf install -y docker
     install_docker_compose_plugin
   elif command -v yum >/dev/null 2>&1; then
-    sudo yum install -y docker curl
+    sudo yum install -y docker
     install_docker_compose_plugin
   else
     echo "Unsupported OS: no apt-get, dnf, or yum found"
