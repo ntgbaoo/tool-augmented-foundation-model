@@ -75,7 +75,11 @@ chmod 600 .env
 
 echo "${GHCR_TOKEN}" | sudo docker login ghcr.io -u "${GHCR_USER}" --password-stdin
 sudo docker compose -f docker-compose.prod.yml pull
-sudo docker compose -f docker-compose.prod.yml up -d --remove-orphans
+if ! sudo docker compose -f docker-compose.prod.yml up -d --remove-orphans; then
+  echo "docker compose up failed; printing migrate and db logs"
+  sudo docker compose -f docker-compose.prod.yml logs --tail=200 migrate db
+  exit 1
+fi
 
 deadline=$((SECONDS + HEALTH_TIMEOUT_SECONDS))
 until curl -fsS "http://localhost:8000/health"; do
