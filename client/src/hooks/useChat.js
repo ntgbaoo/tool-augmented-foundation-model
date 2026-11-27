@@ -20,6 +20,7 @@ import {
 } from '@/constants/chat'
 import { readFileAsBase64, toMediaPayload } from '@/utils/attachments'
 import { getFingerprintId as defaultGetFingerprintId } from '@/utils/fingerprint'
+import { createId } from '@/utils/id'
 
 function errorText(error, fallback) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -77,13 +78,13 @@ export function useChat({
       const prompt = trimmed || AUDIO_RECORDING_PROMPT
       const displayText = trimmed || VOICE_MESSAGE_LABEL
 
-      const assistantId = crypto.randomUUID()
+      const assistantId = createId()
       const session = chatSessionRef.current
       const conversationId = conversationIdRef.current
       isStreamingRef.current = true
       dispatch(
         userMessageAdded({
-          userId: crypto.randomUUID(),
+          userId: createId(),
           assistantId,
           text: displayText,
           attachments,
@@ -120,7 +121,7 @@ export function useChat({
             if (session !== chatSessionRef.current) return
             dispatch(
               toolCallReceived(assistantId, {
-                id: crypto.randomUUID(),
+                id: createId(),
                 reasoning: event.reasoning,
               }),
             )
@@ -129,7 +130,7 @@ export function useChat({
             if (session !== chatSessionRef.current) return
             dispatch(
               responseDeltaReceived(assistantId, {
-                id: crypto.randomUUID(),
+                id: createId(),
                 delta: event.response_delta ?? '',
               }),
             )

@@ -1,4 +1,5 @@
 import { FINGERPRINT_STORAGE_KEY } from '@/constants/chat'
+import { createId } from '@/utils/id'
 
 const SIGNAL_SEPARATOR = '|'
 
@@ -49,6 +50,9 @@ function collectSignals() {
 }
 
 async function hashSignals(signals) {
+  if (typeof crypto?.subtle?.digest !== 'function') {
+    return createId()
+  }
   const digest = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(signals),

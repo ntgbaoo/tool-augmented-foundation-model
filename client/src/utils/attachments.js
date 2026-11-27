@@ -6,6 +6,7 @@ import {
   RECORDER_MIME_TYPES,
   VOICE_MESSAGE_LABEL,
 } from '@/constants/chat'
+import { createId } from '@/utils/id'
 
 const CSV_EXTENSION = '.csv'
 const CSV_CONTENT_TYPE = 'text/csv'
@@ -49,7 +50,7 @@ export function resolveMediaKind(file) {
 
 function createAttachment(file, kind) {
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     file,
     name: file.name,
     size: file.size,
