@@ -1,17 +1,4 @@
 services:
-  migrate:
-    image: ${APP_IMAGE}
-    env_file:
-      - .env
-    command:
-      - /server/.venv/bin/python
-      - -m
-      - server.src.migrate
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: 'no'
-
   server:
     image: ${APP_IMAGE}
     restart: always
@@ -22,8 +9,8 @@ services:
     depends_on:
       redis:
         condition: service_started
-      migrate:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
 
   worker:
     image: ${APP_IMAGE}
@@ -40,8 +27,8 @@ services:
     depends_on:
       redis:
         condition: service_started
-      migrate:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
 
   redis:
     container_name: redis

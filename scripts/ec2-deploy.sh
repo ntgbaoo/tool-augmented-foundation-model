@@ -76,8 +76,8 @@ chmod 600 .env
 echo "${GHCR_TOKEN}" | sudo docker login ghcr.io -u "${GHCR_USER}" --password-stdin
 sudo docker compose -f docker-compose.prod.yml pull
 if ! sudo docker compose -f docker-compose.prod.yml up -d --remove-orphans; then
-  echo "docker compose up failed; printing migrate and db logs"
-  sudo docker compose -f docker-compose.prod.yml logs --tail=200 migrate db
+  echo "docker compose up failed; printing server and db logs"
+  sudo docker compose -f docker-compose.prod.yml logs --tail=200 server db
   exit 1
 fi
 
@@ -86,7 +86,7 @@ until curl -fsS "http://localhost:8000/health"; do
   if [ "${SECONDS}" -ge "${deadline}" ]; then
     echo "Server did not become healthy within ${HEALTH_TIMEOUT_SECONDS}s"
     sudo docker compose -f docker-compose.prod.yml ps
-    sudo docker compose -f docker-compose.prod.yml logs --tail=100 migrate server
+    sudo docker compose -f docker-compose.prod.yml logs --tail=200 server db
     exit 1
   fi
   sleep 5

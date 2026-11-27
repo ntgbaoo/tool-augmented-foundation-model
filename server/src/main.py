@@ -47,6 +47,7 @@ def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
 def create_app() -> FastAPI:
     configure_logging(GLOBAL_CONFIG.log_level)
     service_container = ServiceContainer.get()
+    schema_and_migrate_db(service_container.postgres_client)
     app = FastAPI()
     app.add_middleware(
         CORSMiddleware,
@@ -90,8 +91,6 @@ def main():
         GLOBAL_CONFIG.http_server_port,
         GLOBAL_CONFIG.log_level,
     )
-    schema_and_migrate_db(ServiceContainer.get().postgres_client)
-
     uvicorn.run(
         'server.src.main:create_app',
         host='0.0.0.0',
