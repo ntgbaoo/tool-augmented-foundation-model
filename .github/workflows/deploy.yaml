@@ -111,6 +111,11 @@ jobs:
           GHCR_USER: ${{ github.repository_owner }}
           GHCR_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
+          LANGSMITH_TRACING: true
+          LANGSMITH_ENDPOINT: https://api.smith.langchain.com
+          LANGSMITH_PROJECT: tool-augmented-foundation-model
+          LANGSMITH_AGENT_ENVIRONMENT: production
           CORS_ALLOWED_ORIGINS: http://${{ env.WEB_BUCKET }}.s3-website-${{ secrets.AWS_REGION }}.amazonaws.com
           AWS_REGION: ${{ secrets.AWS_REGION }}
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
@@ -119,7 +124,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           command_timeout: 30m
-          envs: APP_IMAGE,DB_PASSWORD,GHCR_USER,GHCR_TOKEN,GOOGLE_API_KEY,CORS_ALLOWED_ORIGINS,AWS_REGION,S3_BUCKET_NAME
+          envs: APP_IMAGE,DB_PASSWORD,GHCR_USER,GHCR_TOKEN,GOOGLE_API_KEY,LANGSMITH_API_KEY,LANGSMITH_TRACING,LANGSMITH_ENDPOINT,LANGSMITH_PROJECT,LANGSMITH_AGENT_ENVIRONMENT,CORS_ALLOWED_ORIGINS,AWS_REGION,S3_BUCKET_NAME
           script: |
             set -e
             chmod +x ~/app/scripts/ec2-deploy.sh
