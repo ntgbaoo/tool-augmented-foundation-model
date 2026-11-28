@@ -3,22 +3,22 @@ repos:
     rev: v5.0.0
     hooks:
       - id: end-of-file-fixer
-        exclude: ^client/
+        exclude: ^frontend/
       - id: trailing-whitespace
-        exclude: ^client/
+        exclude: ^frontend/
   - repo: https://github.com/adrienverge/yamllint.git
     rev: v1.35.1
     hooks:
       - id: yamllint
         name: Lint yaml
-        exclude: ^client/
+        exclude: ^frontend/
         args: [-d, '{extends: default, rules: {line-length: disable, document-start: disable, truthy: {level: error}, braces: {max-spaces-inside: 1}}}']
   - repo: https://github.com/PyCQA/autoflake
     rev: v2.3.1
     hooks:
       - id: autoflake
         name: Remove unused imports and variables
-        files: ^server/.*\.py$
+        files: ^chatbot/.*\.py$
         args: [
           --remove-all-unused-imports,
           --remove-unused-variables,
@@ -31,18 +31,18 @@ repos:
     hooks:
       - id: ruff
         name: Ruff Linting
-        files: ^server/.*\.py$
-        args: [--fix, --exit-non-zero-on-fix, --config, server/pyproject.toml]
+        files: ^chatbot/.*\.py$
+        args: [--fix, --exit-non-zero-on-fix, --config, chatbot/pyproject.toml]
       - id: ruff-format
         name: Ruff formatting
-        files: ^server/.*\.py$
-        args: [--config, server/pyproject.toml]
+        files: ^chatbot/.*\.py$
+        args: [--config, chatbot/pyproject.toml]
   - repo: https://github.com/executablebooks/mdformat
     rev: 0.7.17
     hooks:
       - id: mdformat
         name: Format Markdown
-        exclude: ^client/
+        exclude: ^frontend/
         additional_dependencies:
           - mdformat-gfm
           - mdformat_frontmatter
@@ -53,28 +53,28 @@ repos:
     hooks:
       - id: sphinx-lint
         name: Check Sphinx
-        exclude: ^client/
+        exclude: ^frontend/
   - repo: local
     hooks:
       - id: pytest
         name: pytest (testmon)
-        entry: uv run --project server pytest server/test/ --testmon -o addopts= --no-cov -p no:xdist -q
+        entry: uv run --project chatbot pytest chatbot/test/ --testmon -o addopts= --no-cov -p no:xdist -q
         language: system
-        files: ^server/
+        files: ^chatbot/
         pass_filenames: false
   - repo: local
     hooks:
       - id: mypy
         name: mypy
-        entry: uv run --project server mypy --config-file server/pyproject.toml server/src
+        entry: uv run --project chatbot mypy --config-file chatbot/pyproject.toml chatbot/src
         language: system
-        files: ^server/
+        files: ^chatbot/
         pass_filenames: false
   - repo: local
     hooks:
-      - id: client-eslint
+      - id: frontend-eslint
         name: Client ESLint
-        entry: npm --prefix client run lint
+        entry: npm --prefix frontend run lint
         language: system
-        files: ^client/
+        files: ^frontend/
         pass_filenames: false

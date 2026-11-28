@@ -1,5 +1,5 @@
-# Build from client/.
-#   docker build -t tool-augmented-foundation-model-client client
+# Build from frontend/.
+#   docker build -t tool-augmented-foundation-model-frontend frontend
 # Debian glibc, same family as GitHub Actions. Alpine musl makes `npm ci`
 # demand optional packages that are not in the lockfile.
 FROM node:24-bookworm-slim AS build
