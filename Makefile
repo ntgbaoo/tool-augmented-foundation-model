@@ -1,31 +1,35 @@
-.PHONY: infra server worker scheduler flower test artifacts client sync
+.PHONY: infra chatbot-api chatbot chatbot-worker chatbot-scheduler chatbot-flower test artifacts frontend sync
 
-UV = uv run --project server
+UV = uv run --project chatbot
 
 sync:
-	uv sync --directory server --frozen
-	npm install --prefix client
+	uv sync --directory chatbot --frozen
+	npm install --prefix frontend
 
 infra:
-	docker compose up -d db redis pgadmin
+	docker compose --env-file .env -f chatbot/docker-compose.yml up -d chatbot-db chatbot-redis
+	docker compose --env-file .env -f docker-compose.yml up -d pgadmin
 
-server:
-	$(UV) python -m server.src.main
+chatbot-api:
+	$(UV) python -m chatbot.src.main
 
-client:
-	npm run dev --prefix client
+chatbot:
+	bash chatbot/scripts/dev-chatbot.sh
 
-worker:
-	$(UV) celery -A server.src.celery_app:celery worker --loglevel=info --pool=solo
+frontend:
+	npm run dev --prefix frontend
 
-scheduler:
-	$(UV) celery -A server.src.celery_app:celery beat --loglevel=info
+chatbot-worker:
+	$(UV) celery -A chatbot.src.celery_app:celery worker --loglevel=info --pool=solo
 
-flower:
-	$(UV) celery -A server.src.celery_app:celery flower --port=5555
+chatbot-scheduler:
+	$(UV) celery -A chatbot.src.celery_app:celery beat --loglevel=info --schedule chatbot/.build/celerybeat-schedule
+
+chatbot-flower:
+	$(UV) celery -A chatbot.src.celery_app:celery flower --port=5555
 
 test:
-	$(UV) pytest server/test -q
+	$(UV) pytest chatbot/test -q
 
 artifacts:
-	$(UV) python scripts/generate_test_artifacts.py
+	$(UV) python chatbot/scripts/generate_test_artifacts.py

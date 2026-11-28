@@ -8,10 +8,10 @@ WEB_PREFIX="${WEB_PREFIX:-chat}"
 AWS_REGION="${AWS_REGION:-us-east-1}"
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-DIST_DIR="${ROOT_DIR}/client/dist"
+DIST_DIR="${ROOT_DIR}/frontend/dist"
 TARGET="s3://${WEB_BUCKET}/${WEB_PREFIX}"
 
-cd "${ROOT_DIR}/client"
+cd "${ROOT_DIR}/frontend"
 npm ci
 VITE_API_BASE_URL="${API_BASE_URL}" VITE_BASE_PATH="/${WEB_PREFIX}/" npm run build
 

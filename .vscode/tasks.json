@@ -4,17 +4,17 @@
     {
       "label": "Run application",
       "dependsOn": [
-        "Start server",
-        "Start worker",
-        "Start scheduler"
+        "Start chatbot API",
+        "Start chatbot worker",
+        "Start chatbot scheduler"
       ],
       "dependsOrder": "parallel",
       "problemMatcher": []
     },
     {
-      "label": "Start server",
+      "label": "Start chatbot API",
       "type": "shell",
-      "command": "make server",
+      "command": "make chatbot-api",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -37,9 +37,9 @@
       }
     },
     {
-      "label": "Start worker",
+      "label": "Start chatbot worker",
       "type": "shell",
-      "command": "make worker",
+      "command": "make chatbot-worker",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -62,9 +62,9 @@
       }
     },
     {
-      "label": "Start scheduler",
+      "label": "Start chatbot scheduler",
       "type": "shell",
-      "command": "make scheduler",
+      "command": "make chatbot-scheduler",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -87,9 +87,9 @@
       }
     },
     {
-      "label": "Run Flower",
+      "label": "Start chatbot flower",
       "type": "shell",
-      "command": "make flower",
+      "command": "make chatbot-flower",
       "options": {
         "cwd": "${workspaceFolder}"
       },

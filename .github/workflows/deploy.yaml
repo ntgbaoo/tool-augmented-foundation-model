@@ -31,8 +31,8 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
-          context: server
-          file: server/Dockerfile
+          context: chatbot
+          file: chatbot/Dockerfile
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
@@ -100,7 +100,7 @@ jobs:
           host: ${{ steps.ec2.outputs.host }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: docker-compose.prod.yml,scripts/ec2-deploy.sh
+          source: chatbot/docker-compose.prod.yml,chatbot/scripts/ec2-deploy.sh
           target: ~/app/
 
       - name: Bootstrap EC2 and start application
@@ -127,14 +127,14 @@ jobs:
           envs: APP_IMAGE,DB_PASSWORD,GHCR_USER,GHCR_TOKEN,GOOGLE_API_KEY,LANGSMITH_API_KEY,LANGSMITH_TRACING,LANGSMITH_ENDPOINT,LANGSMITH_PROJECT,LANGSMITH_AGENT_ENVIRONMENT,CORS_ALLOWED_ORIGINS,AWS_REGION,S3_BUCKET_NAME
           script: |
             set -e
-            chmod +x ~/app/scripts/ec2-deploy.sh
-            DEPLOY_DIR=~/app ~/app/scripts/ec2-deploy.sh
+            chmod +x ~/app/chatbot/scripts/ec2-deploy.sh
+            DEPLOY_DIR=~/app ~/app/chatbot/scripts/ec2-deploy.sh
 
       - name: Print API URL
         run: |
           echo "API URL: http://${{ steps.ec2.outputs.host }}:8000/health"
 
-  deploy-client:
+  deploy-frontend:
     needs: deploy
     runs-on: ubuntu-latest
 
@@ -147,7 +147,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -156,8 +156,8 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      - name: Build and publish client to S3
+      - name: Build and publish frontend to S3
         env:
           API_BASE_URL: http://${{ needs.deploy.outputs.host }}:8000
           AWS_REGION: ${{ secrets.AWS_REGION }}
-        run: bash scripts/deploy-client.sh
+        run: bash scripts/deploy-frontend.sh
