@@ -26,23 +26,23 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Validate docker compose config
-        run: docker compose -f docker-compose.yml config
+        run: docker compose --env-file /dev/null -f chatbot/docker-compose.yml config
 
       - name: Start database services
-        run: docker compose -f docker-compose.yml up -d db pgadmin
+        run: docker compose -f chatbot/docker-compose.yml up -d chatbot-db
 
       - name: Wait for Postgres to be ready
         run: |
           for i in $(seq 1 30); do
-            if docker compose -f docker-compose.yml exec -T db pg_isready -U "$DB_USER" -d "$DB_NAME"; then
+            if docker compose -f chatbot/docker-compose.yml exec -T chatbot-db pg_isready -U "$DB_USER" -d "$DB_NAME"; then
               exit 0
             fi
             sleep 2
           done
           echo "Postgres did not become ready in time"
-          docker compose -f docker-compose.yml logs db
+          docker compose -f chatbot/docker-compose.yml logs chatbot-db
           exit 1
 
       - name: Stop database services
         if: always()
-        run: docker compose -f docker-compose.yml down -v
+        run: docker compose -f chatbot/docker-compose.yml down -v

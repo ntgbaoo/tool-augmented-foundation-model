@@ -5,17 +5,11 @@ on:     # yamllint disable-line rule:truthy
     branches:
       - main
     paths:
-      - 'server/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.python-version'
+      - 'chatbot/**'
       - '.github/workflows/mypy.yml'
   pull_request:
     paths:
-      - 'server/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.python-version'
+      - 'chatbot/**'
       - '.github/workflows/mypy.yml'
 
 concurrency:
@@ -35,16 +29,16 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version-file: '.python-version'
+          python-version-file: 'chatbot/.python-version'
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-          cache-dependency-glob: uv.lock
+          cache-dependency-glob: chatbot/uv.lock
 
       - name: Install dependencies
-        run: uv sync --frozen
+        run: uv sync --directory chatbot --frozen
 
       - name: Run mypy
-        run: uv run mypy server/src
+        run: uv run --project chatbot mypy --config-file chatbot/pyproject.toml chatbot/src

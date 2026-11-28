@@ -6,7 +6,7 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 
 ### Prerequisites
 
-- Python **3.11+** (see `.python-version`)
+- Python **3.11+** (see `chatbot/.python-version`)
 - [uv](https://docs.astral.sh/uv/) for Python dependency management
 - Node.js **24** for the client (matches the client Docker image and CI)
 - [Docker](https://www.docker.com/) (optional, for containerized runs and local Postgres)
@@ -17,25 +17,27 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 ```bash
 git clone <repository-url>
 cd tool-augmented-foundation-model
-uv sync
-npm install --prefix client
+uv sync --directory chatbot
+npm install --prefix frontend
 ```
 
 ### Project layout
 
-The API and the UI are separate projects. Python dependencies stay at the repo root because `pyproject.toml` and `uv.lock` live there. The client has its own `package.json`.
+The API and the UI are separate projects. Python dependencies, Compose, and the env template live in `chatbot/`. The frontend has its own `package.json`. Root files are the ones both sides share: the Makefile and git hooks.
 
 ```text
 .
-├── pyproject.toml          # Python dependencies
-├── uv.lock
-├── Makefile                # make server, make client, make infra, ...
-├── docker-compose.yml      # Local Postgres, Redis, pgAdmin
-├── server/                 # FastAPI app and Celery workers
-│   ├── Dockerfile          # API image; build context is the repo root
+├── Makefile                # make chatbot, make frontend, make infra, ...
+├── chatbot/                # API, worker, Redis, and Postgres
+│   ├── docker-compose.yml
+│   ├── docker-compose.prod.yml
+│   ├── env-template.txt
+│   ├── pyproject.toml
+│   ├── uv.lock
+│   ├── Dockerfile          # API image; build context is chatbot/
 │   ├── src/                # controller, service, dto, tasks, db
 │   └── test/
-└── client/                 # Vite + React UI (JavaScript)
+└── frontend/                 # Vite + React UI (JavaScript)
     ├── Dockerfile          # Optional nginx image; not used for S3
     ├── package.json
     ├── vite.config.js      # @ alias -> src/
@@ -52,37 +54,37 @@ The API and the UI are separate projects. Python dependencies stay at the repo r
         └── utils/
 ```
 
-Server checks (Ruff, mypy, pytest) only look at `server/`. Client checks (ESLint, the client Docker build) only look at `client/`.
+Server checks (Ruff, mypy, pytest) only look at `chatbot/`. Client checks (ESLint, the client Docker build) only look at `frontend/`.
 
 ### Environment variables
 
 Create a `.env` file in the project root (it is gitignored). Copy from the committed template:
 
 ```bash
-cp env-template.txt .env
+cp chatbot/env-template.txt .env
 ```
 
-Fill in your local values. See [`env-template.txt`](../env-template.txt) for all supported keys. `GlobalConfig` loads these at startup via `python-dotenv`.
+Fill in your local values. See [`chatbot/env-template.txt`](../chatbot/env-template.txt) for all supported keys. `GlobalConfig` loads these at startup via `python-dotenv`.
 
-| Variable                | Description                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------- |
-| `HTTP_SERVER_PORT`      | FastAPI port (default `8000`)                                                       |
-| `CORS_ALLOWED_ORIGINS`  | Comma-separated browser origins (default `http://localhost:5173`)                   |
-| `WORKER_PER_CORE`       | Uvicorn workers per CPU core (default `1`)                                          |
-| `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (default `DEBUG`)                |
-| `DB_HOST`               | Postgres host (default `localhost`)                                                 |
-| `DB_PORT`               | Postgres port (default `5432`)                                                      |
-| `DB_USER`               | Postgres user                                                                       |
-| `DB_PASSWORD`           | Postgres password                                                                   |
-| `DB_NAME`               | Postgres database name                                                              |
-| `PGADMIN_EMAIL`         | pgAdmin login email (optional, local docker-compose)                                |
-| `PGADMIN_PASSWORD`      | pgAdmin login password (optional)                                                   |
-| `CELERY_BROKER_URL`     | Redis broker URL (default `redis://localhost:6379/0`)                               |
-| `CELERY_RESULT_BACKEND` | Celery result backend URL                                                           |
-| `PROMPT_MAX_LENGTH`     | Max prompt length (default `1000`)                                                  |
-| `APP_IMAGE`             | Container image for deploy (e.g. GHCR)                                              |
-| `GOOGLE_API_KEY`        | Google Gemini API key for LLM calls                                                 |
-| `EMBEDDING_CONFIG_PATH` | YAML with embedding `provider` and `model` (default `server/config/embedding.yaml`) |
+| Variable                | Description                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------ |
+| `HTTP_SERVER_PORT`      | FastAPI port (default `8000`)                                                        |
+| `CORS_ALLOWED_ORIGINS`  | Comma-separated browser origins (default `http://localhost:5173`)                    |
+| `WORKER_PER_CORE`       | Uvicorn workers per CPU core (default `1`)                                           |
+| `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` (default `DEBUG`)                 |
+| `DB_HOST`               | Postgres host (default `localhost`)                                                  |
+| `DB_PORT`               | Postgres port (default `5432`)                                                       |
+| `DB_USER`               | Postgres user                                                                        |
+| `DB_PASSWORD`           | Postgres password                                                                    |
+| `DB_NAME`               | Postgres database name                                                               |
+| `PGADMIN_EMAIL`         | pgAdmin login email (optional, local docker-compose)                                 |
+| `PGADMIN_PASSWORD`      | pgAdmin login password (optional)                                                    |
+| `CELERY_BROKER_URL`     | Redis broker URL (default `redis://localhost:6379/0`)                                |
+| `CELERY_RESULT_BACKEND` | Celery result backend URL                                                            |
+| `PROMPT_MAX_LENGTH`     | Max prompt length (default `1000`)                                                   |
+| `APP_IMAGE`             | Container image for deploy (e.g. GHCR)                                               |
+| `GOOGLE_API_KEY`        | Google Gemini API key for LLM calls                                                  |
+| `EMBEDDING_CONFIG_PATH` | YAML with embedding `provider` and `model` (default `chatbot/config/embedding.yaml`) |
 
 Set `LOG_LEVEL=INFO` (or `WARNING`) to hide debug logs. Default is `DEBUG`, which shows all levels.
 
@@ -106,7 +108,7 @@ LANGSMITH_API_KEY=<your-langsmith-api-key>
 LANGSMITH_PROJECT=<your-project-name>
 ```
 
-LangChain reads these from the environment when the server or Celery worker starts. Restart `make server` and `make worker` after updating `.env`.
+LangChain reads these from the environment when the server or Celery worker starts. Restart `make chatbot` after updating `.env`.
 
 Leave `LANGSMITH_TRACING` unset or set to `false` for local dev without LangSmith. Do not commit API keys.
 
@@ -116,7 +118,7 @@ Start Postgres, Redis, and pgAdmin:
 
 ```bash
 make infra
-# or: docker compose up -d db redis pgadmin
+# or start chatbot/docker-compose.yml and docker-compose.yml separately
 ```
 
 - Postgres: `localhost:5432`
@@ -128,27 +130,27 @@ make infra
 Use Make targets in separate terminals:
 
 ```bash
-make server     # FastAPI app on http://localhost:8000
-make worker     # Celery worker
-make scheduler  # Celery Beat (periodic tasks)
-make flower     # Flower monitoring UI on http://localhost:5555
-make client     # Vite dev server on http://localhost:5173
+make chatbot            # API on http://localhost:8000 and the Celery worker. Ctrl+C stops both.
+make chatbot-scheduler  # Celery Beat (periodic tasks)
+make chatbot-flower     # Flower monitoring UI on http://localhost:5555
+make frontend           # Vite dev server on http://localhost:5173
 ```
 
-`make client` runs `npm run dev` in `client/`. It does not start the API. Copy the client env file once (`cp client/.env.example client/.env`), run `make server` in another terminal, then open http://localhost:5173. The placeholder page calls `GET /health`. The API allows that origin through `CORS_ALLOWED_ORIGINS` (restart `make server` after changing it).
+`make chatbot-worker` starts the worker alone. `make chatbot-api` starts the API alone.
+
+`make frontend` runs `npm run dev` in `frontend/`. It does not start the API. Copy the client env file once (`cp frontend/.env.example frontend/.env`), run `make chatbot` in another terminal, then open http://localhost:5173. The placeholder page calls `GET /health`. The API allows that origin through `CORS_ALLOWED_ORIGINS` (restart `make chatbot` after changing it).
 
 The dev server picks up UI file changes on its own. Stop it with Ctrl+C.
 
 In Cursor/VS Code, use **Command+Shift+P → Tasks: Run Task**:
 
-- **Run application** — starts server, worker, and scheduler in separate terminals
-- **Run Flower** — starts the Celery monitoring UI
+- **Run application** — starts the API, worker, and scheduler in separate terminals
+- **Start chatbot flower** — starts the Celery monitoring UI
 
 Or run the server directly:
 
 ```bash
-uv run python -m server.src.main
-uv run python -m server.src.main
+uv run --project chatbot python -m chatbot.src.main
 ```
 
 To auto-restart on file changes during development, add `--reload` to the uvicorn command.
@@ -164,25 +166,25 @@ API docs are available at `http://localhost:8000/docs`.
 
 ### Reset NetworkX function embeddings
 
-`get_networkX_relevant_function` searches the pgvector table of allowlisted NetworkX docs. That index is **not** built on startup. After Postgres is up and `make server` is running, rebuild it:
+`get_networkX_relevant_function` searches the pgvector table of allowlisted NetworkX docs. That index is **not** built on startup. After Postgres is up and `make chatbot` is running, rebuild it:
 
 ```bash
 curl -X POST http://localhost:8000/embedding/reset
 # {"status":"resetted"}
 ```
 
-This runs in the **API process** (Celery worker is not required). It embeds every allowlisted NetworkX function doc with the model in `server/config/embedding.yaml` and replaces the vector table. `GOOGLE_API_KEY` must be set. The call can take several minutes and may retry on Gemini `429` quota errors.
+This runs in the **API process** (Celery worker is not required). It embeds every allowlisted NetworkX function doc with the model in `chatbot/config/embedding.yaml` and replaces the vector table. `GOOGLE_API_KEY` must be set. The call can take several minutes and may retry on Gemini `429` quota errors.
 
 Re-run the same `POST` when:
 
 - The vector table is empty (first local setup, or a new Postgres volume)
-- You change `EMBEDDING_CONFIG_PATH` / `server/config/embedding.yaml` (provider or model)
+- You change `EMBEDDING_CONFIG_PATH` / `chatbot/config/embedding.yaml` (provider or model)
 - The NetworkX allowlist of supported functions changes
 
 Override the YAML path in `.env` if needed:
 
 ```bash
-EMBEDDING_CONFIG_PATH=server/config/embedding.yaml
+EMBEDDING_CONFIG_PATH=chatbot/config/embedding.yaml
 ```
 
 ### Run with Docker
@@ -190,15 +192,15 @@ EMBEDDING_CONFIG_PATH=server/config/embedding.yaml
 Build and run the server image:
 
 ```bash
-docker build -f server/Dockerfile -t tool-augmented-foundation-model .
+docker build -f chatbot/Dockerfile -t tool-augmented-foundation-model chatbot
 docker run -p 8000:8000 tool-augmented-foundation-model
 ```
 
-You do not need the client image for local dev (`make client`) or for an S3 deploy. S3 serves the static `client/dist` files from `npm run build`. The image is only for running the UI as a container:
+You do not need the client image for local dev (`make frontend`) or for an S3 deploy. S3 serves the static `frontend/dist` files from `npm run build`. The image is only for running the UI as a container:
 
 ```bash
-docker build -t tool-augmented-foundation-model-client client
-docker run -p 8080:80 tool-augmented-foundation-model-client
+docker build -t tool-augmented-foundation-model-frontend frontend
+docker run -p 8080:80 tool-augmented-foundation-model-frontend
 ```
 
 Then query:
@@ -209,26 +211,27 @@ curl http://localhost:8000/health
 
 ### Run database services (optional)
 
-If you only need Postgres/pgAdmin without Redis:
+If you only need Postgres without Redis:
 
 ```bash
-docker compose up -d db pgadmin
+docker compose --env-file .env -f chatbot/docker-compose.yml up -d chatbot-db
+docker compose --env-file .env -f docker-compose.yml up -d pgadmin
 ```
 
 ### Run tests
 
 ```bash
-uv run pytest server/test/
+uv run --project chatbot pytest chatbot/test/
 ```
 
-Coverage is enforced at 90% via `pyproject.toml`. To generate a local HTML report:
+Coverage is enforced at 90% via `chatbot/pyproject.toml`. To generate a local HTML report:
 
 ```bash
-uv run pytest server/test/ --cov-report=html
-open htmlcov/index.html
+uv run --project chatbot pytest chatbot/test/ --cov-report=html
+open chatbot/.build/htmlcov/index.html
 ```
 
-Integration tests for the health endpoint live in `server/test/integration_test/test_health_endpoint.py`.
+Integration tests for the health endpoint live in `chatbot/test/integration_test/test_health_endpoint.py`.
 
 ### Generate test media artifacts
 
@@ -238,7 +241,7 @@ Generate all default fixtures and a Postman-ready `/prompt` body:
 
 ```bash
 make artifacts
-# or: uv run python scripts/generate_test_artifacts.py
+# or: uv run --project chatbot python chatbot/scripts/generate_test_artifacts.py
 ```
 
 This writes to `artifacts/test-media/`:
@@ -255,7 +258,7 @@ On macOS, speech audio uses built-in `say` + `afconvert`. On other platforms, a 
 Custom output directory or prompt:
 
 ```bash
-uv run python scripts/generate_test_artifacts.py \
+uv run --project chatbot python chatbot/scripts/generate_test_artifacts.py \
   --output artifacts/test-media \
   --prompt "Transcribe the audio and describe the image"
 ```
@@ -264,32 +267,32 @@ Encode media for `POST /prompt`:
 
 ```bash
 # Entire folder (writes postman_payload.json inside the folder)
-uv run python scripts/encode_media.py artifacts/test-media --prompt "Transcribe this audio"
+uv run --project chatbot python chatbot/scripts/encode_media.py artifacts/test-media --prompt "Transcribe this audio"
 
 # Single audio file only
-uv run python scripts/encode_audio.py artifacts/test-media/test-speech.wav --json
+uv run --project chatbot python chatbot/scripts/encode_audio.py artifacts/test-media/test-speech.wav --json
 ```
 
-Use `postman_payload.json` (or the `--json` output) as the request body in Postman or curl against `POST /prompt` while `make server` and `make worker` are running.
+Use `postman_payload.json` (or the `--json` output) as the request body in Postman or curl against `POST /prompt` while `make chatbot` is running.
 
 **Notes:**
 
 - `encode_media.py` expects a **directory**, not a single file path.
 - For mp3/m4a/webm, install ffmpeg locally (`brew install ffmpeg`) if `librosa` cannot decode the format.
-- Expert model weights (Whisper, FastSAM) download automatically on first tool use into `server/pretrain_models/` (also gitignored).
+- Expert model weights (Whisper, FastSAM) download automatically on first tool use into `chatbot/pretrain_models/` (also gitignored).
 
 ### Pre-commit hooks
 
 Install hooks once after cloning:
 
 ```bash
-uv run pre-commit install
+uv run --project chatbot pre-commit install
 ```
 
 Hooks run linting, formatting, pytest, and mypy. Run manually with:
 
 ```bash
-uv run pre-commit run --all-files
+uv run --project chatbot pre-commit run --all-files
 ```
 
 ## Deployment
@@ -298,7 +301,7 @@ This project deploys via GitHub Actions (`.github/workflows/deploy.yaml`):
 
 1. Build and push a Docker image to **GHCR**
 1. Start the EC2 instance (if stopped)
-1. SSH into EC2, install Docker, pull the image, and run `docker-compose.prod.yml`
+1. SSH into EC2, install Docker, pull the image, and run `chatbot/docker-compose.prod.yml`
 
 Trigger: **Actions → Deploy → Run workflow** (manual only).
 
@@ -465,13 +468,13 @@ ______________________________________________________________________
 
 ### What the pipeline does on EC2
 
-On each deploy, `scripts/ec2-deploy.sh`:
+On each deploy, `chatbot/scripts/ec2-deploy.sh`:
 
 - Installs Docker on Ubuntu (`apt`) or Amazon Linux (`dnf`/`yum`) if missing
 - Writes `~/app/.env` (including `APP_IMAGE`, `DB_PASSWORD`, Celery/Redis URLs)
 - Logs in to GHCR
-- Runs `docker compose -f docker-compose.prod.yml pull && up -d`
-- Starts: **server**, **worker**, **scheduler**, **redis**, **postgres**
+- Runs `docker compose -f chatbot/docker-compose.prod.yml pull && up -d`
+- Starts: **chatbot**, **worker**, **scheduler**, **redis**, **postgres**
 - Runs `curl -f http://localhost:8000/health`
 
 ______________________________________________________________________
@@ -491,19 +494,19 @@ ______________________________________________________________________
 
 ### Troubleshooting
 
-| Problem             | Check                                                                                                    |
-| ------------------- | -------------------------------------------------------------------------------------------------------- |
-| SSH step fails      | Security group allows port 22; correct `EC2_USER` for AMI; `.pem` pasted fully into `EC2_SSH_KEY`        |
-| `apt-get not found` | Amazon Linux needs `EC2_USER=ec2-user`; re-run deploy after pulling latest `ec2-deploy.sh`               |
-| `no public IP`      | Instance must be in a public subnet with a public IP assigned                                            |
-| GHCR pull denied    | `GHCR_PULL_TOKEN` has `read:packages`; package linked to repo                                            |
-| Health check fails  | Security group allows port 8000; check logs: `sudo docker compose -f ~/app/docker-compose.prod.yml logs` |
-| Out of memory       | Use `t3.small` or stop unused containers                                                                 |
-| Out of disk         | Run `sudo docker system prune -a` on EC2                                                                 |
+| Problem             | Check                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| SSH step fails      | Security group allows port 22; correct `EC2_USER` for AMI; `.pem` pasted fully into `EC2_SSH_KEY`                |
+| `apt-get not found` | Amazon Linux needs `EC2_USER=ec2-user`; re-run deploy after pulling latest `ec2-deploy.sh`                       |
+| `no public IP`      | Instance must be in a public subnet with a public IP assigned                                                    |
+| GHCR pull denied    | `GHCR_PULL_TOKEN` has `read:packages`; package linked to repo                                                    |
+| Health check fails  | Security group allows port 8000; check logs: `sudo docker compose -f ~/app/chatbot/docker-compose.prod.yml logs` |
+| Out of memory       | Use `t3.small` or stop unused containers                                                                         |
+| Out of disk         | Run `sudo docker system prune -a` on EC2                                                                         |
 
 ## Development workflow
 
 1. Create a branch named `<issue-number>-<short-description>`.
 1. Make your changes and add tests where appropriate.
-1. Run `uv run pytest server/test/` and pre-commit checks.
+1. Run `uv run --project chatbot pytest chatbot/test/` and pre-commit checks.
 1. Open a pull request using the template in `.github/pull_request_template.md`.

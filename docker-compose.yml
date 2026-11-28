@@ -1,16 +1,6 @@
+# Shared local query client. Register each service database inside the UI.
+# Chatbot Postgres is localhost:5432 from this container via host.docker.internal.
 services:
-
-  db:
-    container_name: postgresql_db
-    image: pgvector/pgvector:0.8.7-pg18-trixie
-    restart: always
-    ports:
-      - 5432:5432
-    environment:
-      - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
-      - POSTGRES_DB=${DB_NAME}
-
   pgadmin:
     container_name: pgadmin
     image: dpage/pgadmin4
@@ -19,12 +9,5 @@ services:
       - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_PASSWORD}
     ports:
       - 5050:80
-    depends_on:
-      - db
-
-  redis:
-    container_name: redis
-    image: redis:6.2-alpine
-    restart: always
-    ports:
-      - 6379:6379
+    extra_hosts:
+      - host.docker.internal:host-gateway

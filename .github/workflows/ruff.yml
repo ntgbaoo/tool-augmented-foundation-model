@@ -5,15 +5,11 @@ on:     # yamllint disable-line rule:truthy
     branches:
       - master
     paths:
-      - 'server/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
+      - 'chatbot/**'
       - '.github/workflows/ruff.yml'
   pull_request:
     paths:
-      - 'server/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
+      - 'chatbot/**'
       - '.github/workflows/ruff.yml'
 
 concurrency:
@@ -33,12 +29,14 @@ jobs:
       - name: "Run Ruff Linting"
         uses: astral-sh/ruff-action@v1
         with:
-          src: "server"
+          src: "chatbot"
+          args: "check --config chatbot/pyproject.toml"
           changed-files: "true"
+          version-file: "chatbot/pyproject.toml"
 
       - name: "Run Ruff Formatter"
         uses: astral-sh/ruff-action@v3
         with:
-          src: "server"
-          args: "format --check"
-          version-file: "pyproject.toml"
+          src: "chatbot"
+          args: "format --check --config chatbot/pyproject.toml"
+          version-file: "chatbot/pyproject.toml"

@@ -1,0 +1,28 @@
+name: Docker Frontend Build
+
+on:     # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/docker-frontend.yaml'
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/docker-frontend.yaml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  docker-frontend-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build frontend image
+        run: docker build -t tool-augmented-foundation-model-frontend frontend

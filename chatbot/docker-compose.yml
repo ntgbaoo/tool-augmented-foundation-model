@@ -1,0 +1,19 @@
+services:
+
+  chatbot-db:
+    container_name: chatbot-db
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    restart: always
+    ports:
+      - 5432:5432
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME}
+
+  chatbot-redis:
+    container_name: chatbot-redis
+    image: redis:6.2-alpine
+    restart: always
+    ports:
+      - 6379:6379
