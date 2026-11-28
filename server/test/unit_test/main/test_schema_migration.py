@@ -1,9 +1,9 @@
 from unittest.mock import MagicMock, patch
 
-from server.src.main import schema_and_migrate_db
+from server.src.db.schema_migration import schema_and_migrate_db
 
 
-@patch('server.src.main.SchemaBuilder')
+@patch('server.src.db.schema_migration.SchemaBuilder')
 def test_schema_and_migrate_db_registers_schema_files(
     mock_builder_cls: MagicMock,
 ) -> None:

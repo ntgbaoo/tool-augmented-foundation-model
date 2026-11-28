@@ -11,33 +11,13 @@ from server.src.controller.prompt_controller import PromptController
 from server.src.controller.prompt_response_streaming_controller import (
     PromptResponseStreamingController,
 )
+from server.src.db.schema_migration import schema_and_migrate_db
 from server.src.exception.base import AppError, ErrorCode
 from server.src.global_config import GlobalConfig
-from server.src.service.postgres.postgres_client import PostgresClient
-from server.src.service.postgres.schema_builder import SchemaBuilder
 from server.src.service.service_container import ServiceContainer
 from server.src.utils.logging_config import configure_logging
 
 GLOBAL_CONFIG = GlobalConfig()
-
-
-def schema_and_migrate_db(postgres_client: PostgresClient) -> None:
-    schema_prefix = 'server/src/db/schema/'
-    builder = SchemaBuilder(postgres_client)
-
-    files = [
-        f'{schema_prefix}vector_extension.sql',
-        f'{schema_prefix}prompt_request.sql',
-        f'{schema_prefix}prompt_event.sql',
-        f'{schema_prefix}prompt_response.sql',
-        f'{schema_prefix}request_media.sql',
-        f'{schema_prefix}networkX_function_doc_vector_store.sql',
-    ]
-
-    for file in files:
-        builder.register(file)
-
-    builder.build()
 
 
 def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -67,6 +47,7 @@ def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
 def create_app() -> FastAPI:
     configure_logging(GLOBAL_CONFIG.log_level)
     service_container = ServiceContainer.get()
+    schema_and_migrate_db(service_container.postgres_client)
     app = FastAPI()
     app.add_middleware(
         CORSMiddleware,
@@ -110,8 +91,6 @@ def main():
         GLOBAL_CONFIG.http_server_port,
         GLOBAL_CONFIG.log_level,
     )
-    schema_and_migrate_db(ServiceContainer.get().postgres_client)
-
     uvicorn.run(
         'server.src.main:create_app',
         host='0.0.0.0',
