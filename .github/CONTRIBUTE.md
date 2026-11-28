@@ -6,7 +6,7 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 
 ### Prerequisites
 
-- Python **3.11+** (see `.python-version`)
+- Python **3.11+** (see `server/.python-version`)
 - [uv](https://docs.astral.sh/uv/) for Python dependency management
 - Node.js **24** for the client (matches the client Docker image and CI)
 - [Docker](https://www.docker.com/) (optional, for containerized runs and local Postgres)
@@ -17,22 +17,24 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 ```bash
 git clone <repository-url>
 cd tool-augmented-foundation-model
-uv sync
+uv sync --directory server
 npm install --prefix client
 ```
 
 ### Project layout
 
-The API and the UI are separate projects. Python dependencies stay at the repo root because `pyproject.toml` and `uv.lock` live there. The client has its own `package.json`.
+The API and the UI are separate projects. Python dependencies live in `server/pyproject.toml` and `server/uv.lock`. The client has its own `package.json`. Root files are the ones both sides share: Compose, the Makefile, git hooks, and `env-template.txt`.
 
 ```text
 .
-├── pyproject.toml          # Python dependencies
-├── uv.lock
 ├── Makefile                # make server, make client, make infra, ...
 ├── docker-compose.yml      # Local Postgres, Redis, pgAdmin
+├── docker-compose.prod.yml # API, worker, Redis, Postgres
+├── env-template.txt        # Shared .env keys for Compose and the API
 ├── server/                 # FastAPI app and Celery workers
-│   ├── Dockerfile          # API image; build context is the repo root
+│   ├── pyproject.toml
+│   ├── uv.lock
+│   ├── Dockerfile          # API image; build context is server/
 │   ├── src/                # controller, service, dto, tasks, db
 │   └── test/
 └── client/                 # Vite + React UI (JavaScript)
@@ -147,8 +149,7 @@ In Cursor/VS Code, use **Command+Shift+P → Tasks: Run Task**:
 Or run the server directly:
 
 ```bash
-uv run python -m server.src.main
-uv run python -m server.src.main
+uv run --project server python -m server.src.main
 ```
 
 To auto-restart on file changes during development, add `--reload` to the uvicorn command.
@@ -190,7 +191,7 @@ EMBEDDING_CONFIG_PATH=server/config/embedding.yaml
 Build and run the server image:
 
 ```bash
-docker build -f server/Dockerfile -t tool-augmented-foundation-model .
+docker build -f server/Dockerfile -t tool-augmented-foundation-model server
 docker run -p 8000:8000 tool-augmented-foundation-model
 ```
 
@@ -218,14 +219,14 @@ docker compose up -d db pgadmin
 ### Run tests
 
 ```bash
-uv run pytest server/test/
+uv run --project server pytest server/test/
 ```
 
-Coverage is enforced at 90% via `pyproject.toml`. To generate a local HTML report:
+Coverage is enforced at 90% via `server/pyproject.toml`. To generate a local HTML report:
 
 ```bash
-uv run pytest server/test/ --cov-report=html
-open htmlcov/index.html
+uv run --project server pytest server/test/ --cov-report=html
+open server/.build/htmlcov/index.html
 ```
 
 Integration tests for the health endpoint live in `server/test/integration_test/test_health_endpoint.py`.
@@ -238,7 +239,7 @@ Generate all default fixtures and a Postman-ready `/prompt` body:
 
 ```bash
 make artifacts
-# or: uv run python scripts/generate_test_artifacts.py
+# or: uv run --project server python scripts/generate_test_artifacts.py
 ```
 
 This writes to `artifacts/test-media/`:
@@ -255,7 +256,7 @@ On macOS, speech audio uses built-in `say` + `afconvert`. On other platforms, a 
 Custom output directory or prompt:
 
 ```bash
-uv run python scripts/generate_test_artifacts.py \
+uv run --project server python scripts/generate_test_artifacts.py \
   --output artifacts/test-media \
   --prompt "Transcribe the audio and describe the image"
 ```
@@ -264,10 +265,10 @@ Encode media for `POST /prompt`:
 
 ```bash
 # Entire folder (writes postman_payload.json inside the folder)
-uv run python scripts/encode_media.py artifacts/test-media --prompt "Transcribe this audio"
+uv run --project server python scripts/encode_media.py artifacts/test-media --prompt "Transcribe this audio"
 
 # Single audio file only
-uv run python scripts/encode_audio.py artifacts/test-media/test-speech.wav --json
+uv run --project server python scripts/encode_audio.py artifacts/test-media/test-speech.wav --json
 ```
 
 Use `postman_payload.json` (or the `--json` output) as the request body in Postman or curl against `POST /prompt` while `make server` and `make worker` are running.
@@ -283,13 +284,13 @@ Use `postman_payload.json` (or the `--json` output) as the request body in Postm
 Install hooks once after cloning:
 
 ```bash
-uv run pre-commit install
+uv run --project server pre-commit install
 ```
 
 Hooks run linting, formatting, pytest, and mypy. Run manually with:
 
 ```bash
-uv run pre-commit run --all-files
+uv run --project server pre-commit run --all-files
 ```
 
 ## Deployment
@@ -505,5 +506,5 @@ ______________________________________________________________________
 
 1. Create a branch named `<issue-number>-<short-description>`.
 1. Make your changes and add tests where appropriate.
-1. Run `uv run pytest server/test/` and pre-commit checks.
+1. Run `uv run --project server pytest server/test/` and pre-commit checks.
 1. Open a pull request using the template in `.github/pull_request_template.md`.

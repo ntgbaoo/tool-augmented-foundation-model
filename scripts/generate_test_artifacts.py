@@ -9,10 +9,10 @@ Creates a folder with:
   - postman_payload.json (base64-encoded /prompt body)
 
 Usage:
-    uv run python scripts/generate_test_artifacts.py
-    uv run python scripts/generate_test_artifacts.py --output artifacts/test-media
-    uv run python scripts/generate_test_artifacts.py --prompt "Transcribe the audio and describe the image"
-    uv run python scripts/generate_test_artifacts.py --prompt "Build a graph from the edge-list CSV and rank nodes by importance"
+    uv run --project server python scripts/generate_test_artifacts.py
+    uv run --project server python scripts/generate_test_artifacts.py --output artifacts/test-media
+    uv run --project server python scripts/generate_test_artifacts.py --prompt "Transcribe the audio and describe the image"
+    uv run --project server python scripts/generate_test_artifacts.py --prompt "Build a graph from the edge-list CSV and rank nodes by importance"
 """
 
 from __future__ import annotations
@@ -399,7 +399,7 @@ def main() -> int:
     print('Next steps:')
     print('  1. make infra && make server && make worker')
     print(f'  2. POST /prompt with body from {payload_path}')
-    print('  3. Or encode one file: uv run python scripts/encode_audio.py', wav_path)
+    print('  3. Or encode one file: uv run --project server python scripts/encode_audio.py', wav_path)
     return 0
 
 

@@ -38,6 +38,9 @@ MANIFEST
 pip-log.txt
 pip-delete-this-directory.txt
 
+# Per-service local build and test output (server/.build, and the same for later services).
+.build/
+
 # Unit test / coverage reports
 htmlcov/
 .tox/

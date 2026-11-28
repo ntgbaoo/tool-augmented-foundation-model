@@ -32,10 +32,11 @@ repos:
       - id: ruff
         name: Ruff Linting
         files: ^server/.*\.py$
-        args: [--fix, --exit-non-zero-on-fix]
+        args: [--fix, --exit-non-zero-on-fix, --config, server/pyproject.toml]
       - id: ruff-format
         name: Ruff formatting
         files: ^server/.*\.py$
+        args: [--config, server/pyproject.toml]
   - repo: https://github.com/executablebooks/mdformat
     rev: 0.7.17
     hooks:
@@ -57,17 +58,17 @@ repos:
     hooks:
       - id: pytest
         name: pytest (testmon)
-        entry: uv run pytest server/test/ --testmon -o addopts= --no-cov -p no:xdist -q
+        entry: uv run --project server pytest server/test/ --testmon -o addopts= --no-cov -p no:xdist -q
         language: system
-        files: ^(server/|pyproject\.toml|uv\.lock)
+        files: ^server/
         pass_filenames: false
   - repo: local
     hooks:
       - id: mypy
         name: mypy
-        entry: uv run mypy server/src
+        entry: uv run --project server mypy --config-file server/pyproject.toml server/src
         language: system
-        files: ^(server/|pyproject\.toml|uv\.lock)
+        files: ^server/
         pass_filenames: false
   - repo: local
     hooks:

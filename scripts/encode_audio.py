@@ -2,10 +2,10 @@
 """Encode a single audio file as base64 for testing POST /prompt.
 
 Usage:
-    uv run python scripts/encode_audio.py /path/to/audio.wav
-    uv run python scripts/encode_audio.py /path/to/audio.mp3 --json
-    uv run python scripts/encode_audio.py /path/to/audio.wav --output audio.b64.txt
-    uv run python scripts/encode_audio.py /path/to/audio.wav --json --prompt "Transcribe this audio"
+    uv run --project server python scripts/encode_audio.py /path/to/audio.wav
+    uv run --project server python scripts/encode_audio.py /path/to/audio.mp3 --json
+    uv run --project server python scripts/encode_audio.py /path/to/audio.wav --output audio.b64.txt
+    uv run --project server python scripts/encode_audio.py /path/to/audio.wav --json --prompt "Transcribe this audio"
 """
 
 from __future__ import annotations

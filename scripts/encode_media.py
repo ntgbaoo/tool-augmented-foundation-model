@@ -2,10 +2,10 @@
 """Encode media files as base64 and write a Postman-ready /prompt JSON payload.
 
 Usage:
-    uv run python scripts/encode_media.py /path/to/photo.jpg
-    uv run python scripts/encode_media.py /path/to/media_folder
-    uv run python scripts/encode_media.py /path/to/media --prompt "Describe this"
-    uv run python scripts/encode_media.py /path/to/photo.jpg --output my_payload.json
+    uv run --project server python scripts/encode_media.py /path/to/photo.jpg
+    uv run --project server python scripts/encode_media.py /path/to/media_folder
+    uv run --project server python scripts/encode_media.py /path/to/media --prompt "Describe this"
+    uv run --project server python scripts/encode_media.py /path/to/photo.jpg --output my_payload.json
 
 For a directory, reads every file in the folder (non-recursive, skips hidden files
 and the output file). For a single file, encodes that file only. Writes a JSON body

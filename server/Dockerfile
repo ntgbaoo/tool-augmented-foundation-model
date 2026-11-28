@@ -1,5 +1,5 @@
-# Build from the repo root. pyproject.toml and uv.lock live there, not in server/.
-#   docker build -f server/Dockerfile -t tool-augmented-foundation-model .
+# Build with server/ as the context (pyproject.toml and uv.lock live here):
+#   docker build -f server/Dockerfile -t tool-augmented-foundation-model server
 FROM python:3.11-slim
 
 # torch-scatter has no PyG wheel for torch 2.13 CPU yet; uv builds from sdist.
@@ -18,12 +18,16 @@ RUN apt-get update \
 # Install uv.
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Copy the application into the container.
-COPY . /server
+# Image layout matches the repo so `import server.src` and the default
+# paths `server/config` and `server/pretrain_models` keep working.
+WORKDIR /opt/app
+COPY pyproject.toml uv.lock .python-version server/
+COPY src server/src
+COPY config server/config
 
-# Install the application dependencies.
-WORKDIR /server
+WORKDIR /opt/app/server
 RUN uv sync --frozen --no-cache
 
-# Run the application.
-CMD ["/server/.venv/bin/uvicorn", "server.src.main:create_app", "--factory", "--port", "8000", "--host", "0.0.0.0"]
+WORKDIR /opt/app
+ENV PYTHONPATH=/opt/app
+CMD ["/opt/app/server/.venv/bin/uvicorn", "server.src.main:create_app", "--factory", "--port", "8000", "--host", "0.0.0.0"]

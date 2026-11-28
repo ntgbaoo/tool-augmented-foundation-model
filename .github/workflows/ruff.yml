@@ -6,14 +6,10 @@ on:     # yamllint disable-line rule:truthy
       - master
     paths:
       - 'server/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
       - '.github/workflows/ruff.yml'
   pull_request:
     paths:
       - 'server/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
       - '.github/workflows/ruff.yml'
 
 concurrency:
@@ -34,11 +30,13 @@ jobs:
         uses: astral-sh/ruff-action@v1
         with:
           src: "server"
+          args: "check --config server/pyproject.toml"
           changed-files: "true"
+          version-file: "server/pyproject.toml"
 
       - name: "Run Ruff Formatter"
         uses: astral-sh/ruff-action@v3
         with:
           src: "server"
-          args: "format --check"
-          version-file: "pyproject.toml"
+          args: "format --check --config server/pyproject.toml"
+          version-file: "server/pyproject.toml"

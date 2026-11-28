@@ -8,9 +8,9 @@ Requires in .env (or environment):
     S3_BUCKET_NAME
 
 Usage:
-    uv run python scripts/test_s3_upload.py
-    uv run python scripts/test_s3_upload.py /path/to/image.png
-    uv run python scripts/test_s3_upload.py /path/to/image.png --key smoke-tests/my-image.png
+    uv run --project server python scripts/test_s3_upload.py
+    uv run --project server python scripts/test_s3_upload.py /path/to/image.png
+    uv run --project server python scripts/test_s3_upload.py /path/to/image.png --key smoke-tests/my-image.png
 """
 
 from __future__ import annotations

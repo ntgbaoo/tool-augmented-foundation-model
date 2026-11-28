@@ -2,8 +2,8 @@
 """Write raw get_networkX_function_code_doc output for every supported function.
 
 Usage:
-    .venv/bin/python scripts/tests/test_networkx_api_client.py
-    .venv/bin/python scripts/tests/test_networkx_api_client.py --output scripts/tests/output/networkx_api_client_report.txt
+    uv run --project server python scripts/tests/test_networkx_api_client.py
+    uv run --project server python scripts/tests/test_networkx_api_client.py --output scripts/tests/output/networkx_api_client_report.txt
 """
 
 from __future__ import annotations

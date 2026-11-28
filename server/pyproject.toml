@@ -2,7 +2,6 @@
 name = "tool-augmented-foundation-model"
 version = "0.1.0"
 description = "Transforming pretrained LLMs into multimodal foundation models through tool-augmented reasoning and specialized expert models."
-readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "accelerate>=1.14.0",
@@ -47,7 +46,8 @@ dependencies = [
 ]
 
 [tool.ruff]
-src = ["server"]
+# Config lives in server/; first-party imports are `server.*` from the repo root.
+src = [".."]
 line-length = 88
 indent-width = 4
 target-version = "py39"
@@ -76,7 +76,7 @@ convention = "google"
 
 [tool.mypy]
 explicit_package_bases = true
-mypy_path = "."
+mypy_path = ".."
 namespace_packages = true
 
 [[tool.mypy.overrides]]
@@ -92,14 +92,21 @@ module = ["langmem", "langmem.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
-testpaths = ["server/test"]
-addopts = "-n auto --dist loadfile --cov=server/src --cov-report=term-missing --cov-fail-under=90"
+pythonpath = [".."]
+testpaths = ["test"]
+addopts = "-n auto --dist loadfile --cov=server/src --cov-config=server/pyproject.toml --cov-report=term-missing --cov-fail-under=90"
 
 [tool.coverage.run]
 source = ["server/src"]
+data_file = "server/.build/.coverage"
 parallel = true
 relative_files = true
+
+[tool.coverage.xml]
+output = "server/.build/coverage.xml"
+
+[tool.coverage.html]
+directory = "server/.build/htmlcov"
 
 [tool.coverage.report]
 fail_under = 90

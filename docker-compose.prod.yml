@@ -18,7 +18,7 @@ services:
     env_file:
       - .env
     command:
-      - /server/.venv/bin/celery
+      - /opt/app/server/.venv/bin/celery
       - -A
       - server.src.celery_app:celery
       - worker
