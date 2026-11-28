@@ -85,6 +85,13 @@ chmod 600 chatbot/.env
 
 echo "${GHCR_TOKEN}" | sudo docker login ghcr.io -u "${GHCR_USER}" --password-stdin
 sudo docker compose --env-file chatbot/.env -f chatbot/docker-compose.prod.yml pull
+
+# The previous deploy used ~/app/docker-compose.prod.yml and still holds port 8000.
+if [ -f "${DEPLOY_DIR}/docker-compose.prod.yml" ]; then
+  sudo docker compose -p app -f "${DEPLOY_DIR}/docker-compose.prod.yml" down --remove-orphans || true
+fi
+sudo docker ps -q --filter publish=8000 | xargs -r sudo docker rm -f
+
 if ! sudo docker compose --env-file chatbot/.env -f chatbot/docker-compose.prod.yml up -d --remove-orphans; then
   echo "docker compose up failed; printing chatbot-api and chatbot-db logs"
   sudo docker compose --env-file chatbot/.env -f chatbot/docker-compose.prod.yml logs --tail=200 chatbot-api chatbot-db
