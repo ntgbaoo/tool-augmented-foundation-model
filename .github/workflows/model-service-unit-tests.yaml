@@ -1,0 +1,44 @@
+name: Model Service Unit Tests
+
+on:     # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+    paths:
+      - 'model-service/**'
+      - '.github/workflows/model-service-unit-tests.yaml'
+  pull_request:
+    paths:
+      - 'model-service/**'
+      - '.github/workflows/model-service-unit-tests.yaml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    env:
+      UV_CACHE_DIR: /tmp/.uv-cache
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: model-service/.python-version
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: model-service/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --directory model-service --frozen
+
+      - name: Run unit tests
+        run: uv run --directory model-service pytest

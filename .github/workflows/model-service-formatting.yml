@@ -1,0 +1,39 @@
+name: Model Service Formatting
+
+on:     # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+    paths:
+      - 'model-service/**'
+      - '.github/workflows/model-service-formatting.yml'
+  pull_request:
+    paths:
+      - 'model-service/**'
+      - '.github/workflows/model-service-formatting.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  formatting:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Ruff linting
+        uses: astral-sh/ruff-action@v1
+        with:
+          src: model-service
+          args: check --config model-service/pyproject.toml
+          version-file: model-service/pyproject.toml
+
+      - name: Run Ruff formatter
+        uses: astral-sh/ruff-action@v3
+        with:
+          src: model-service
+          args: format --check --config model-service/pyproject.toml
+          version-file: model-service/pyproject.toml

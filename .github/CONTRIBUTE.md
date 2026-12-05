@@ -6,11 +6,23 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 
 ### Prerequisites
 
-- Python **3.11+** (see `chatbot/.python-version`)
+- Python **3.11+** (see `chatbot/.python-version` and `model-service/.python-version`)
 - [uv](https://docs.astral.sh/uv/) for Python dependency management
 - Node.js **24** for the client (matches the client Docker image and CI)
-- [Docker](https://www.docker.com/) (optional, for containerized runs and local Postgres)
+- [Docker](https://www.docker.com/) for local Postgres, Redis, and pgAdmin
 - [pre-commit](https://pre-commit.com/) (installed via project dependencies)
+
+### Services
+
+The repo runs as three local projects. Each Python service has its own uv project, env file, Compose file, and database.
+
+| Service         | Role                                                                                                    | HTTP   | Postgres | Redis  |
+| --------------- | ------------------------------------------------------------------------------------------------------- | ------ | -------- | ------ |
+| `chatbot`       | Chat API and its Celery worker. The UI calls this service.                                              | `8000` | `5432`   | `6379` |
+| `model-service` | Inference service. This slice serves `GET /health`, owns a `job` table, and runs its own Celery worker. | `8001` | `5433`   | `6380` |
+| `frontend`      | Vite UI.                                                                                                | `5173` | —        | —      |
+
+The chatbot still answers chat on its own. It does not call model-service yet. Celery workers are host processes (`make chatbot-worker`, `make model-service-worker`). A production Compose file runs the API and the worker from the same image by changing the container command. pgAdmin is shared and starts with the chatbot infrastructure.
 
 ### Clone and install dependencies
 
@@ -18,55 +30,64 @@ Thanks for contributing to `tool-augmented-foundation-model`. This guide covers 
 git clone <repository-url>
 cd tool-augmented-foundation-model
 uv sync --directory chatbot
+uv sync --directory model-service
 npm install --prefix frontend
 ```
 
 ### Project layout
 
-The API and the UI are separate projects. Python dependencies, Compose, and the env template live in `chatbot/`. The frontend has its own `package.json`. Root files are the ones both sides share: the Makefile and git hooks.
+Root files shared by the services are the Makefile and git hooks. Python dependencies, Compose, and the env template live inside each service directory.
 
 ```text
 .
-├── Makefile                # make chatbot, make frontend, make chatbot-infra, ...
-├── chatbot/                # API, worker, Redis, and Postgres
+├── Makefile                         # make chatbot, make model-service, make chatbot-infra, ...
+├── docker-compose.yml               # shared pgAdmin
+├── chatbot/                         # chat API, worker, Redis, and Postgres
 │   ├── docker-compose.yml
 │   ├── docker-compose.prod.yml
-│   ├── env-template.txt
+│   ├── env-template.txt             # copy to the repo-root .env
 │   ├── pyproject.toml
 │   ├── uv.lock
-│   ├── Dockerfile          # API image; build context is chatbot/
-│   ├── src/                # controller, service, dto, tasks, db
+│   ├── Dockerfile
+│   ├── src/
 │   └── test/
-└── frontend/                 # Vite + React UI (JavaScript)
-    ├── Dockerfile          # Optional nginx image; not used for S3
+├── model-service/                   # inference API, worker, Redis, and Postgres
+│   ├── docker-compose.yml           # local Redis and Postgres
+│   ├── docker-compose.prod.yml      # API and worker from one image
+│   ├── env-template.txt             # copy to model-service/.env
+│   ├── pyproject.toml
+│   ├── uv.lock
+│   ├── Dockerfile
+│   └── src/                         # controller, db, service, tasks
+└── frontend/                        # Vite + React UI (JavaScript)
+    ├── Dockerfile
     ├── package.json
-    ├── vite.config.js      # @ alias -> src/
-    ├── .env.example        # VITE_API_BASE_URL
+    ├── vite.config.js               # @ alias -> src/
+    ├── .env.example                 # VITE_API_BASE_URL
     └── src/
-        ├── api/            # Calls to the FastAPI server
-        ├── assets/
-        ├── components/     # UI components (shadcn output under components/ui)
-        ├── constants/
-        ├── contexts/
-        ├── hooks/
-        ├── pages/
-        ├── styles/
-        └── utils/
 ```
 
-Server checks (Ruff, mypy, pytest) only look at `chatbot/`. Client checks (ESLint, the client Docker build) only look at `frontend/`.
+Ruff and mypy run on `chatbot/` and `model-service/`. Pytest runs on `chatbot/` only. ESLint runs on `frontend/`.
 
 ### Environment variables
 
-Create a `.env` file in the project root (it is gitignored). Copy from the committed template:
+Each service loads only its own env file. The same key names (`DB_PORT`, `CELERY_BROKER_URL`) mean different ports in each file.
+
+Chatbot reads the repo-root `.env`:
 
 ```bash
 cp chatbot/env-template.txt .env
 ```
 
-Fill in your local values. See [`chatbot/env-template.txt`](../chatbot/env-template.txt) for all supported keys. The chatbot `GlobalConfig` loads this root file at startup via `python-dotenv`.
+Model-service reads `model-service/.env`:
 
-Model-service has its own file. Copy [`model-service/env-template.txt`](../model-service/env-template.txt) to `model-service/.env`. That service does not read the root `.env`.
+```bash
+cp model-service/env-template.txt model-service/.env
+```
+
+Fill in database user, password, and database name in both files. See [`chatbot/env-template.txt`](../chatbot/env-template.txt) and [`model-service/env-template.txt`](../model-service/env-template.txt).
+
+Chatbot keys:
 
 | Variable                | Description                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------ |
@@ -87,6 +108,20 @@ Model-service has its own file. Copy [`model-service/env-template.txt`](../model
 | `APP_IMAGE`             | Container image for deploy (e.g. GHCR)                                               |
 | `GOOGLE_API_KEY`        | Google Gemini API key for LLM calls                                                  |
 | `EMBEDDING_CONFIG_PATH` | YAML with embedding `provider` and `model` (default `chatbot/config/embedding.yaml`) |
+
+Model-service keys, in `model-service/.env`:
+
+| Variable                | Description                                        |
+| ----------------------- | -------------------------------------------------- |
+| `HTTP_SERVER_PORT`      | FastAPI port (default `8001`)                      |
+| `LOG_LEVEL`             | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` |
+| `DB_HOST`               | Postgres host (default `localhost`)                |
+| `DB_PORT`               | Postgres host port (default `5433`)                |
+| `DB_USER`               | Postgres user                                      |
+| `DB_PASSWORD`           | Postgres password                                  |
+| `DB_NAME`               | Postgres database name                             |
+| `CELERY_BROKER_URL`     | Redis broker (default `redis://localhost:6380/0`)  |
+| `CELERY_RESULT_BACKEND` | Celery result backend (default same as the broker) |
 
 Set `LOG_LEVEL=INFO` (or `WARNING`) to hide debug logs. Default is `DEBUG`, which shows all levels.
 
@@ -136,20 +171,27 @@ make model-service-infra
 - Postgres: `localhost:5433`
 - Redis: `localhost:6380`
 
-Register the model-service database in pgAdmin as `host.docker.internal:5433`.
+pgAdmin is one UI for both databases. Register a **second server** for model-service. The chatbot server (`localhost:5432`) only lists the chatbot databases.
+
+- Mac pgAdmin app: host `localhost`, port `5433`, maintenance database `model_service`.
+- pgAdmin container at `http://localhost:5050`: host `host.docker.internal`, port `5433`, maintenance database `model_service`.
+
+Use `DB_USER` and `DB_PASSWORD` from `model-service/.env`. The `job` table is under that database after the API or worker has started once.
 
 ### Run the application locally
 
 Use Make targets in separate terminals:
 
 ```bash
-make chatbot            # API on http://localhost:8000 and the Celery worker. Ctrl+C stops both.
-make chatbot-scheduler  # Celery Beat (periodic tasks)
-make chatbot-flower     # Flower monitoring UI on http://localhost:5555
-make frontend           # Vite dev server on http://localhost:5173
+make chatbot              # API on http://localhost:8000 and the Celery worker. Ctrl+C stops both.
+make chatbot-scheduler    # Celery Beat (periodic tasks)
+make chatbot-flower       # Flower monitoring UI on http://localhost:5555
+make model-service        # API on http://localhost:8001. Creates the job table on startup.
+make model-service-worker # Celery worker for model-service. Uses Redis on port 6380.
+make frontend             # Vite dev server on http://localhost:5173
 ```
 
-`make chatbot-worker` starts the worker alone. `make chatbot-api` starts the API alone.
+`make chatbot-worker` starts the chatbot worker alone. `make chatbot-api` starts the chatbot API alone. Run `make model-service` and `make model-service-worker` in separate terminals.
 
 `make frontend` runs `npm run dev` in `frontend/`. It does not start the API. Copy the client env file once (`cp frontend/.env.example frontend/.env`), run `make chatbot` in another terminal, then open http://localhost:5173. The placeholder page calls `GET /health`. The API allows that origin through `CORS_ALLOWED_ORIGINS` (restart `make chatbot` after changing it).
 
@@ -157,7 +199,9 @@ The dev server picks up UI file changes on its own. Stop it with Ctrl+C.
 
 In Cursor/VS Code, use **Command+Shift+P → Tasks: Run Task**:
 
-- **Run application** — starts the API, worker, and scheduler in separate terminals
+- **Run application** — starts the chatbot API, worker, and scheduler in separate terminals
+- **Start model service** — starts the model-service API
+- **Start model service worker** — starts the model-service Celery worker
 - **Start chatbot flower** — starts the Celery monitoring UI
 
 Or run the server directly:
@@ -168,14 +212,21 @@ uv run --project chatbot python -m chatbot.src.main
 
 To auto-restart on file changes during development, add `--reload` to the uvicorn command.
 
-Verify the health endpoint:
+Verify the health endpoints:
 
 ```bash
 curl http://localhost:8000/health
+curl http://localhost:8001/health
 # {"status":"healthy"}
 ```
 
-API docs are available at `http://localhost:8000/docs`.
+The model-service worker is ready when its log prints `celery@... ready`. Confirm the job table:
+
+```bash
+docker exec model-service-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d job"'
+```
+
+Chatbot API docs are at `http://localhost:8000/docs`. Model-service docs are at `http://localhost:8001/docs`.
 
 ### Reset NetworkX function embeddings
 
@@ -202,12 +253,20 @@ EMBEDDING_CONFIG_PATH=chatbot/config/embedding.yaml
 
 ### Run with Docker
 
-Build and run the server image:
+Build and run the chatbot image:
 
 ```bash
 docker build -f chatbot/Dockerfile -t tool-augmented-foundation-model chatbot
 docker run -p 8000:8000 tool-augmented-foundation-model
 ```
+
+Build the model-service image from `model-service/`:
+
+```bash
+docker build -f model-service/Dockerfile -t model-service model-service
+```
+
+`model-service/docker-compose.prod.yml` runs the API and the Celery worker from that one image. Stop the local `model-service-db` and `model-service-redis` containers first. Those Compose files reuse the same container names. Inside the prod network the app uses `model-service-db:5432` and `redis://model-service-redis:6379/0`. The local `model-service/.env` keeps the host ports `5433` and `6380`.
 
 You do not need the client image for local dev (`make frontend`) or for an S3 deploy. S3 serves the static `frontend/dist` files from `npm run build`. The image is only for running the UI as a container:
 
@@ -302,7 +361,7 @@ Install hooks once after cloning:
 uv run --project chatbot pre-commit install
 ```
 
-Hooks run linting, formatting, pytest, and mypy. Run manually with:
+Hooks run linting and formatting for both Python services, pytest and mypy for the chatbot, and mypy for model-service. Run manually with:
 
 ```bash
 uv run --project chatbot pre-commit run --all-files
@@ -310,7 +369,7 @@ uv run --project chatbot pre-commit run --all-files
 
 ## Deployment
 
-This project deploys via GitHub Actions (`.github/workflows/deploy.yaml`):
+GitHub Actions (`.github/workflows/deploy.yaml`) deploys the chatbot image and the frontend. Model-service has its own image and `docker-compose.prod.yml`, and this workflow does not publish or start that service yet.
 
 1. Build and push a Docker image to **GHCR**
 1. Start the EC2 instance (if stopped)

@@ -8,6 +8,7 @@ dependencies = [
     "fastapi[standard]>=0.141.1",
     "mypy>=2.3.0",
     "psycopg[binary]>=3.3.4",
+    "pytest>=9.1.1",
     "python-dotenv>=1.2.2",
     "redis>=6.4.0",
     "sqlalchemy>=2.0.52",
@@ -24,6 +25,9 @@ src = ["."]
 line-length = 88
 indent-width = 4
 target-version = "py39"
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
 
 [tool.ruff.lint]
 select = [
@@ -56,3 +60,7 @@ namespace_packages = true
 [[tool.mypy.overrides]]
 module = ["celery", "celery.*"]
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+pythonpath = ["."]
