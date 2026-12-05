@@ -1,4 +1,4 @@
-name: Docker Database Build
+name: Chatbot Docker Database Build
 
 on:     # yamllint disable-line rule:truthy
   push:

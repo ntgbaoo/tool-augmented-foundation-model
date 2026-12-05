@@ -1,4 +1,4 @@
-name: Unit Tests and Formatting
+name: Chatbot Formatting
 
 on:     # yamllint disable-line rule:truthy
   push:
@@ -7,19 +7,19 @@ on:     # yamllint disable-line rule:truthy
     paths:
       - 'chatbot/**'
       - '.pre-commit-config.yaml'
-      - '.github/workflows/unit-tests.yaml'
+      - '.github/workflows/chatbot-formatting.yml'
   pull_request:
     paths:
       - 'chatbot/**'
       - '.pre-commit-config.yaml'
-      - '.github/workflows/unit-tests.yaml'
+      - '.github/workflows/chatbot-formatting.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  unit-tests:
+  formatting:
     env:
       UV_CACHE_DIR: /tmp/.uv-cache
     runs-on: ubuntu-latest
@@ -28,10 +28,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Run Ruff linting
+        uses: astral-sh/ruff-action@v1
+        with:
+          src: chatbot
+          args: check --config chatbot/pyproject.toml
+          version-file: chatbot/pyproject.toml
+
+      - name: Run Ruff formatter
+        uses: astral-sh/ruff-action@v3
+        with:
+          src: chatbot
+          args: format --check --config chatbot/pyproject.toml
+          version-file: chatbot/pyproject.toml
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version-file: 'chatbot/.python-version'
+          python-version-file: chatbot/.python-version
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
@@ -42,20 +56,5 @@ jobs:
       - name: Install dependencies
         run: uv sync --directory chatbot --frozen
 
-      - name: Check lint and import sorting
-        run: uv run --project chatbot pre-commit run ruff --all-files
-
       - name: Check markdown formatting
         run: uv run --project chatbot pre-commit run mdformat --all-files
-
-      - name: Run unit tests with coverage
-        run: uv run --project chatbot pytest chatbot/test/ --cov=chatbot/src --cov-report=xml --cov-report=html --cov-fail-under=90
-
-      - name: Upload coverage report
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: coverage-report
-          path: |
-            chatbot/.build/htmlcov/
-            chatbot/.build/coverage.xml

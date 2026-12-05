@@ -1,5 +1,6 @@
 # Shared local query client. Register each service database inside the UI.
 # Chatbot Postgres is localhost:5432 from this container via host.docker.internal.
+# Model-service Postgres is localhost:5433 from this container via host.docker.internal.
 services:
   pgadmin:
     container_name: pgadmin

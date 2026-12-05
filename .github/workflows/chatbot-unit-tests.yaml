@@ -1,0 +1,53 @@
+name: Chatbot Unit Tests
+
+on:     # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - main
+    paths:
+      - 'chatbot/**'
+      - '.github/workflows/chatbot-unit-tests.yaml'
+  pull_request:
+    paths:
+      - 'chatbot/**'
+      - '.github/workflows/chatbot-unit-tests.yaml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    env:
+      UV_CACHE_DIR: /tmp/.uv-cache
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: 'chatbot/.python-version'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: chatbot/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --directory chatbot --frozen
+
+      - name: Run unit tests with coverage
+        run: uv run --project chatbot pytest chatbot/test/ --cov=chatbot/src --cov-report=xml --cov-report=html --cov-fail-under=90
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: |
+            chatbot/.build/htmlcov/
+            chatbot/.build/coverage.xml

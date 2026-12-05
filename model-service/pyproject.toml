@@ -1,0 +1,66 @@
+[project]
+name = "model-service"
+version = "0.1.0"
+description = "Model inference service for tool-augmented foundation models."
+requires-python = ">=3.11"
+dependencies = [
+    "celery[redis]>=5.4.0",
+    "fastapi[standard]>=0.141.1",
+    "mypy>=2.3.0",
+    "psycopg[binary]>=3.3.4",
+    "pytest>=9.1.1",
+    "python-dotenv>=1.2.2",
+    "redis>=6.4.0",
+    "sqlalchemy>=2.0.52",
+    "uvicorn>=0.52.1",
+]
+
+# Application project. Code lives in src/ and imports as src.*
+[tool.uv]
+package = false
+
+[tool.ruff]
+# Paths are relative to this file. `.` marks src as a first-party package.
+src = ["."]
+line-length = 88
+indent-width = 4
+target-version = "py39"
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.ruff.lint]
+select = [
+    "D",  # pydocstyle
+    "I",  # isort
+]
+ignore = [
+    "D100",  # Ignore "Missing docstring in public module"
+    "D101",  # Ignore "Missing docstring in public class"
+    "D102",  # Ignore "Missing docstring in public method"
+    "D103",  # Ignore "Missing docstring in public function"
+    "D104",  # Ignore "Missing docstring in public package"
+    "D105",  # Ignore "Missing docstring in magic method"
+    "D107",  # Ignore "Missing docstring in __init__"
+    "D205",  # Ignore "blank line required between summary line and description"
+]
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+# The pre-commit hook runs mypy with model-service/ as the working directory.
+explicit_package_bases = true
+mypy_path = "."
+namespace_packages = true
+
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+pythonpath = ["."]

@@ -1,4 +1,4 @@
-name: Docker Frontend Build
+name: Frontend Docker Build
 
 on:     # yamllint disable-line rule:truthy
   push:
