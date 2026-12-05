@@ -2,10 +2,10 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from src.main import create_app
+from model_service.src.main import create_app
 
 
-@patch('src.main.ensure_schema')
+@patch('model_service.src.main.ensure_schema')
 def test_app_starts_and_health_endpoint(mock_ensure_schema):
     app = create_app()
 

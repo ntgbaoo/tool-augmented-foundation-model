@@ -1,8 +1,8 @@
 import logging
 from pathlib import Path
 
-from src.global_config import GlobalConfig
-from src.service.postgres.postgres_client import PostgresClient
+from model_service.src.global_config import GlobalConfig
+from model_service.src.service.postgres.postgres_client import PostgresClient
 
 _SCHEMA_DIR = Path(__file__).resolve().parent / 'schema'
 _SCHEMA_FILES = ('job.sql',)

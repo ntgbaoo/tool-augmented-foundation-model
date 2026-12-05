@@ -1,7 +1,7 @@
 from celery import Celery
 from celery.signals import worker_ready
 
-from src.global_config import GlobalConfig
+from model_service.src.global_config import GlobalConfig
 
 config = GlobalConfig()
 
@@ -18,11 +18,11 @@ celery.conf.update(
     accept_content=['json'],
 )
 
-celery.autodiscover_tasks(['src.tasks'])
+celery.autodiscover_tasks(['model_service.src.tasks'])
 
 
 @worker_ready.connect
 def ensure_schema_on_worker_ready(**_kwargs: object) -> None:
-    from src.db.schema_migration import ensure_schema
+    from model_service.src.db.schema_migration import ensure_schema
 
     ensure_schema()

@@ -11,16 +11,16 @@ chatbot-infra:
 	docker compose --env-file .env -f docker-compose.yml up -d pgadmin
 
 model-service-infra:
-	docker compose --env-file model-service/.env -f model-service/docker-compose.yml up -d model-service-db model-service-redis
+	docker compose --env-file model_service/.env -f model_service/docker-compose.yml up -d model-service-db model-service-redis
 
 chatbot-api:
 	$(UV) python -m chatbot.src.main
 
 model-service:
-	uv run --directory model-service python -m src.main
+	uv run --project model_service python -m model_service.src.main
 
 model-service-worker:
-	uv run --directory model-service celery -A src.celery_app:celery worker --loglevel=info --pool=solo
+	uv run --project model_service celery -A model_service.src.celery_app:celery worker --loglevel=info --pool=solo
 
 chatbot:
 	bash chatbot/scripts/dev-chatbot.sh

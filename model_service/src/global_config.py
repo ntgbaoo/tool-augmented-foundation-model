@@ -14,7 +14,7 @@ DEFAULT_CELERY_BROKER_URL = 'redis://localhost:6380/0'
 
 
 class GlobalConfig:
-    """Model-service settings loaded from ``model-service/.env``.
+    """Model-service settings loaded from ``model_service/.env``.
 
     This file is separate from the chatbot ``.env``. Defaults keep Postgres on
     port 5433 and Redis on port 6380.

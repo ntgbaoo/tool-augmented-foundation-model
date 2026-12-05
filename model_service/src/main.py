@@ -3,10 +3,11 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 
-from src.controller.health_check_controller import HealthyCheckController
-from src.db.schema_migration import ensure_schema
-from src.global_config import GlobalConfig
-from src.utils.logging_config import configure_logging
+from model_service.src.controller.health_check_controller import HealthyCheckController
+from model_service.src.controller.inference_controller import InferenceController
+from model_service.src.db.schema_migration import ensure_schema
+from model_service.src.global_config import GlobalConfig
+from model_service.src.utils.logging_config import configure_logging
 
 GLOBAL_CONFIG = GlobalConfig()
 
@@ -15,9 +16,7 @@ def create_app() -> FastAPI:
     configure_logging(GLOBAL_CONFIG.log_level)
     ensure_schema()
     app = FastAPI()
-    controllers = [
-        HealthyCheckController(),
-    ]
+    controllers = [HealthyCheckController(), InferenceController()]
 
     for controller in controllers:
         app.add_api_route(
@@ -42,7 +41,7 @@ def main():
         GLOBAL_CONFIG.log_level,
     )
     uvicorn.run(
-        'src.main:create_app',
+        'model_service.src.main:create_app',
         host='0.0.0.0',
         port=GLOBAL_CONFIG.http_server_port,
         workers=1,

@@ -1,4 +1,4 @@
-# Build context is model-service/. See model-service/Dockerfile.
+# Build context is model_service/. See model_service/Dockerfile.
 
 .git
 .gitignore

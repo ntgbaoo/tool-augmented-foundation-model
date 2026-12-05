@@ -1,6 +1,6 @@
 import logging
 
-from src.global_config import DEFAULT_LOG_LEVEL, VALID_LOG_LEVELS
+from model_service.src.global_config import DEFAULT_LOG_LEVEL, VALID_LOG_LEVELS
 
 UVICORN_LOGGER_NAMES = ('uvicorn', 'uvicorn.error', 'uvicorn.access')
 

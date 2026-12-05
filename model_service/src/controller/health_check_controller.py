@@ -4,7 +4,7 @@ from typing import List
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 
-from src.controller.controller_base import ControllerBase, HttpMethod
+from model_service.src.controller.controller_base import ControllerBase, HttpMethod
 
 
 class HealthyCheckController(ControllerBase):

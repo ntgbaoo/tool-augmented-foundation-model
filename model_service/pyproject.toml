@@ -15,7 +15,7 @@ dependencies = [
     "uvicorn>=0.52.1",
 ]
 
-# Application project. Code lives in src/ and imports as src.*
+# Application project. Imports are model_service.src when the repo root is on the path.
 [tool.uv]
 package = false
 
@@ -27,7 +27,7 @@ indent-width = 4
 target-version = "py39"
 
 [tool.ruff.lint.isort]
-known-first-party = ["src"]
+known-first-party = ["model_service"]
 
 [tool.ruff.lint]
 select = [
@@ -52,7 +52,7 @@ quote-style = "single"
 convention = "google"
 
 [tool.mypy]
-# The pre-commit hook runs mypy with model-service/ as the working directory.
+# Run mypy from the repo root so this file is only model_service.src.
 explicit_package_bases = true
 mypy_path = "."
 namespace_packages = true
@@ -63,4 +63,4 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["test"]
-pythonpath = ["."]
+pythonpath = [".."]

@@ -30,7 +30,7 @@ services:
     command:
       - /opt/app/.venv/bin/celery
       - -A
-      - src.celery_app:celery
+      - model_service.src.celery_app:celery
       - worker
       - --loglevel=info
       - --concurrency=1
