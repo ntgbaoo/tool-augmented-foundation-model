@@ -37,6 +37,56 @@
       }
     },
     {
+      "label": "Start model service",
+      "type": "shell",
+      "command": "make model-service",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "application"
+      },
+      "problemMatcher": {
+        "owner": "uvicorn",
+        "pattern": {
+          "regexp": "."
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Uvicorn running",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "Start model service worker",
+      "type": "shell",
+      "command": "make model-service-worker",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "application"
+      },
+      "problemMatcher": {
+        "owner": "celery-worker",
+        "pattern": {
+          "regexp": "."
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "celery",
+          "endsPattern": "ready\\."
+        }
+      }
+    },
+    {
       "label": "Start chatbot worker",
       "type": "shell",
       "command": "make chatbot-worker",

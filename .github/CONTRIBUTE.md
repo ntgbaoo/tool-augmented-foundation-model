@@ -27,7 +27,7 @@ The API and the UI are separate projects. Python dependencies, Compose, and the 
 
 ```text
 .
-├── Makefile                # make chatbot, make frontend, make infra, ...
+├── Makefile                # make chatbot, make frontend, make chatbot-infra, ...
 ├── chatbot/                # API, worker, Redis, and Postgres
 │   ├── docker-compose.yml
 │   ├── docker-compose.prod.yml
@@ -64,7 +64,9 @@ Create a `.env` file in the project root (it is gitignored). Copy from the commi
 cp chatbot/env-template.txt .env
 ```
 
-Fill in your local values. See [`chatbot/env-template.txt`](../chatbot/env-template.txt) for all supported keys. `GlobalConfig` loads these at startup via `python-dotenv`.
+Fill in your local values. See [`chatbot/env-template.txt`](../chatbot/env-template.txt) for all supported keys. The chatbot `GlobalConfig` loads this root file at startup via `python-dotenv`.
+
+Model-service has its own file. Copy [`model-service/env-template.txt`](../model-service/env-template.txt) to `model-service/.env`. That service does not read the root `.env`.
 
 | Variable                | Description                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------ |
@@ -114,16 +116,27 @@ Leave `LANGSMITH_TRACING` unset or set to `false` for local dev without LangSmit
 
 ### Run infrastructure services
 
-Start Postgres, Redis, and pgAdmin:
+Chatbot Postgres, Redis, and pgAdmin:
 
 ```bash
-make infra
-# or start chatbot/docker-compose.yml and docker-compose.yml separately
+make chatbot-infra
 ```
 
 - Postgres: `localhost:5432`
 - Redis: `localhost:6379`
 - pgAdmin: `http://localhost:5050`
+
+Model-service Postgres and Redis:
+
+```bash
+cp model-service/env-template.txt model-service/.env
+make model-service-infra
+```
+
+- Postgres: `localhost:5433`
+- Redis: `localhost:6380`
+
+Register the model-service database in pgAdmin as `host.docker.internal:5433`.
 
 ### Run the application locally
 
