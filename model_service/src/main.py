@@ -7,6 +7,7 @@ from model_service.src.controller.health_check_controller import HealthyCheckCon
 from model_service.src.controller.inference_controller import InferenceController
 from model_service.src.db.schema_migration import ensure_schema
 from model_service.src.global_config import GlobalConfig
+from model_service.src.service.service_container import ServiceContainer
 from model_service.src.utils.logging_config import configure_logging
 
 GLOBAL_CONFIG = GlobalConfig()
@@ -14,9 +15,15 @@ GLOBAL_CONFIG = GlobalConfig()
 
 def create_app() -> FastAPI:
     configure_logging(GLOBAL_CONFIG.log_level)
+    service_container = ServiceContainer.get()
     ensure_schema()
     app = FastAPI()
-    controllers = [HealthyCheckController(), InferenceController()]
+    controllers = [
+        HealthyCheckController(),
+        InferenceController(
+            inference_repository=service_container.inference_repository
+        ),
+    ]
 
     for controller in controllers:
         app.add_api_route(

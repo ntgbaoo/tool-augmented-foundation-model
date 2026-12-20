@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Smoke-test S3Client upload and presigned URL generation.
 
-Requires in .env (or environment):
+Requires in chatbot/.env (or environment):
     AWS_ACCESS_KEY_ID
     AWS_SECRET_ACCESS_KEY
     AWS_REGION
@@ -89,7 +89,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    load_dotenv(override=True)
+    load_dotenv(PROJECT_ROOT / 'chatbot' / '.env', override=True)
     bucket_name = _require_env('S3_BUCKET_NAME')
     region_name = _require_env('AWS_REGION')
 

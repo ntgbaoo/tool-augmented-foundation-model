@@ -7,8 +7,8 @@ sync:
 	npm install --prefix frontend
 
 chatbot-infra:
-	docker compose --env-file .env -f chatbot/docker-compose.yml up -d chatbot-db chatbot-redis
-	docker compose --env-file .env -f docker-compose.yml up -d pgadmin
+	docker compose --env-file chatbot/.env -f chatbot/docker-compose.yml up -d chatbot-db chatbot-redis
+	docker compose --env-file chatbot/.env -f docker-compose.yml up -d pgadmin
 
 model-service-infra:
 	docker compose --env-file model_service/.env -f model_service/docker-compose.yml up -d model-service-db model-service-redis

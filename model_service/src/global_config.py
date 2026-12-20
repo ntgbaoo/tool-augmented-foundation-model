@@ -16,7 +16,7 @@ DEFAULT_CELERY_BROKER_URL = 'redis://localhost:6380/0'
 class GlobalConfig:
     """Model-service settings loaded from ``model_service/.env``.
 
-    This file is separate from the chatbot ``.env``. Defaults keep Postgres on
+    This file is separate from ``chatbot/.env``. Defaults keep Postgres on
     port 5433 and Redis on port 6380.
     """
 
@@ -39,12 +39,14 @@ class GlobalConfig:
         )
         self.log_level = os.getenv('LOG_LEVEL', DEFAULT_LOG_LEVEL)
 
+        # Postgres
         self.db_host = os.getenv('DB_HOST', 'localhost')
         self.db_port = int(os.getenv('DB_PORT', str(DEFAULT_DB_PORT)))
         self.db_user = os.getenv('DB_USER', '')
         self.db_password = os.getenv('DB_PASSWORD', '')
         self.db_name = os.getenv('DB_NAME', '')
 
+        # Celery
         self.celery_broker_url = os.getenv(
             'CELERY_BROKER_URL',
             DEFAULT_CELERY_BROKER_URL,
@@ -54,8 +56,23 @@ class GlobalConfig:
             DEFAULT_CELERY_BROKER_URL,
         )
 
+        # Pretrain models path
+        self.pretrain_models_path = Path(
+            os.getenv('PRETRAIN_MODELS_PATH', 'model_service/pretrain_models')
+        )
+
+        # AWS
+        self.aws_region_name = os.getenv('AWS_REGION', '')
+
+        # S3
+        self.published_media_s3_prefix = os.getenv(
+            'PUBLISHED_MEDIA_S3_PREFIX', 'local/published_media'
+        )
+        self.s3_bucket_name = os.getenv('S3_BUCKET_NAME', '')
+
     @property
     def postgres_database_url(self) -> str:
+        """Return the SQLAlchemy URL for the model-service database."""
         password = quote_plus(self.db_password)
         return (
             f'postgresql+psycopg://{self.db_user}:{password}'
