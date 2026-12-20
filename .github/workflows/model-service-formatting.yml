@@ -5,11 +5,11 @@ on:     # yamllint disable-line rule:truthy
     branches:
       - main
     paths:
-      - 'model-service/**'
+      - 'model_service/**'
       - '.github/workflows/model-service-formatting.yml'
   pull_request:
     paths:
-      - 'model-service/**'
+      - 'model_service/**'
       - '.github/workflows/model-service-formatting.yml'
 
 concurrency:
@@ -27,13 +27,13 @@ jobs:
       - name: Run Ruff linting
         uses: astral-sh/ruff-action@v1
         with:
-          src: model-service
-          args: check --config model-service/pyproject.toml
-          version-file: model-service/pyproject.toml
+          src: model_service
+          args: check --config model_service/pyproject.toml
+          version-file: model_service/pyproject.toml
 
       - name: Run Ruff formatter
         uses: astral-sh/ruff-action@v3
         with:
-          src: model-service
-          args: format --check --config model-service/pyproject.toml
-          version-file: model-service/pyproject.toml
+          src: model_service
+          args: format --check --config model_service/pyproject.toml
+          version-file: model_service/pyproject.toml

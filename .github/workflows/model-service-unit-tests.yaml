@@ -5,11 +5,11 @@ on:     # yamllint disable-line rule:truthy
     branches:
       - main
     paths:
-      - 'model-service/**'
+      - 'model_service/**'
       - '.github/workflows/model-service-unit-tests.yaml'
   pull_request:
     paths:
-      - 'model-service/**'
+      - 'model_service/**'
       - '.github/workflows/model-service-unit-tests.yaml'
 
 concurrency:
@@ -29,16 +29,16 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version-file: model-service/.python-version
+          python-version-file: model_service/.python-version
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-          cache-dependency-glob: model-service/uv.lock
+          cache-dependency-glob: model_service/uv.lock
 
       - name: Install dependencies
-        run: uv sync --directory model-service --frozen
+        run: uv sync --directory model_service --frozen
 
       - name: Run unit tests
-        run: uv run --directory model-service pytest
+        run: uv run --project model_service pytest model_service/test

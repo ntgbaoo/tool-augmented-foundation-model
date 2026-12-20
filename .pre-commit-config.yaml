@@ -18,7 +18,7 @@ repos:
     hooks:
       - id: autoflake
         name: Remove unused imports and variables
-        files: ^(chatbot|model-service)/.*\.py$
+        files: ^(chatbot|model_service)/.*\.py$
         args: [
           --remove-all-unused-imports,
           --remove-unused-variables,
@@ -38,15 +38,15 @@ repos:
         files: ^chatbot/.*\.py$
         args: [--config, chatbot/pyproject.toml]
       - id: ruff
-        alias: ruff-model-service
-        name: Ruff Linting (model-service)
-        files: ^model-service/.*\.py$
-        args: [--fix, --exit-non-zero-on-fix, --config, model-service/pyproject.toml]
+        alias: ruff-model_service
+        name: Ruff Linting (model_service)
+        files: ^model_service/.*\.py$
+        args: [--fix, --exit-non-zero-on-fix, --config, model_service/pyproject.toml]
       - id: ruff-format
-        alias: ruff-format-model-service
-        name: Ruff formatting (model-service)
-        files: ^model-service/.*\.py$
-        args: [--config, model-service/pyproject.toml]
+        alias: ruff-format-model_service
+        name: Ruff formatting (model_service)
+        files: ^model_service/.*\.py$
+        args: [--config, model_service/pyproject.toml]
   - repo: https://github.com/executablebooks/mdformat
     rev: 0.7.17
     hooks:
@@ -82,11 +82,11 @@ repos:
         pass_filenames: false
   - repo: local
     hooks:
-      - id: mypy-model-service
-        name: mypy (model-service)
-        entry: uv run --directory model-service mypy --config-file pyproject.toml src
+      - id: mypy-model_service
+        name: mypy (model_service)
+        entry: uv run --project model_service mypy --config-file model_service/pyproject.toml model_service/src
         language: system
-        files: ^model-service/
+        files: ^model_service/
         pass_filenames: false
   - repo: local
     hooks:

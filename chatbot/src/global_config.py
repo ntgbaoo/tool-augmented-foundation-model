@@ -7,6 +7,8 @@ from dotenv import load_dotenv
 
 from chatbot.src.service.llm.embedding.model_spec import EmbeddingModelSpec
 
+_ENV_FILE = Path(__file__).resolve().parents[1] / '.env'
+
 VALID_LOG_LEVELS = frozenset({'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'})
 DEFAULT_LOG_LEVEL = 'DEBUG'
 DEFAULT_CORS_ALLOWED_ORIGINS = 'http://localhost:5173'
@@ -21,7 +23,7 @@ def _cors_allowed_origins() -> list[str]:
 class GlobalConfig:
     r"""Global configuration for the application.
 
-    This class is a singleton that loads the environment variables from the .env file
+    This class is a singleton that loads the environment variables from ``chatbot/.env``
     and provides a way to access the configuration values.
 
     The configuration values are loaded from the .env file and are available as properties
@@ -44,7 +46,7 @@ class GlobalConfig:
             return
 
         GlobalConfig._initialized = True
-        load_dotenv(override=True)
+        load_dotenv(_ENV_FILE, override=True)
         # App
         self.worker_per_core = int(os.getenv('WORKER_PER_CORE', '1'))
         self.http_server_port = int(os.getenv('HTTP_SERVER_PORT', '8000'))

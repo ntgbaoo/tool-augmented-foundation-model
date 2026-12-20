@@ -1,4 +1,4 @@
-.PHONY: chatbot-infra model-service-infra chatbot-api model-service model-service-worker chatbot chatbot-worker chatbot-scheduler chatbot-flower test artifacts frontend sync
+.PHONY: chatbot-infra model-service-infra chatbot-api model-service model-service-worker model-service-integration chatbot chatbot-worker chatbot-scheduler chatbot-flower test artifacts frontend sync
 
 UV = uv run --project chatbot
 
@@ -7,20 +7,23 @@ sync:
 	npm install --prefix frontend
 
 chatbot-infra:
-	docker compose --env-file .env -f chatbot/docker-compose.yml up -d chatbot-db chatbot-redis
-	docker compose --env-file .env -f docker-compose.yml up -d pgadmin
+	docker compose --env-file chatbot/.env -f chatbot/docker-compose.yml up -d chatbot-db chatbot-redis
+	docker compose --env-file chatbot/.env -f docker-compose.yml up -d pgadmin
 
 model-service-infra:
-	docker compose --env-file model-service/.env -f model-service/docker-compose.yml up -d model-service-db model-service-redis
+	docker compose --env-file model_service/.env -f model_service/docker-compose.yml up -d model-service-db model-service-redis
 
 chatbot-api:
 	$(UV) python -m chatbot.src.main
 
 model-service:
-	uv run --directory model-service python -m src.main
+	uv run --project model_service python -m model_service.src.main
 
 model-service-worker:
-	uv run --directory model-service celery -A src.celery_app:celery worker --loglevel=info --pool=solo
+	uv run --project model_service celery -A model_service.src.celery_app:celery worker --loglevel=info --pool=solo
+
+model-service-integration:
+	uv run --project model_service python -m pytest model_service/integration_test -q
 
 chatbot:
 	bash chatbot/scripts/dev-chatbot.sh
