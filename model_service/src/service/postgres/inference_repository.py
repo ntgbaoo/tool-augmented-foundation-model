@@ -28,7 +28,12 @@ class InferenceRepositoryPostgres(InferenceRepository):
         """Persist a new inference request."""
         sql = """
         INSERT INTO public.inference_request (inference_request_id,model_id,model_specific_inference_request,origin)
-        VALUES (:inference_request_id,:model_id, :model_specific_inference_request::jsonb, :origin)
+        VALUES (
+            :inference_request_id,
+            :model_id,
+            CAST(:model_specific_inference_request AS jsonb),
+            :origin
+        )
         RETURNING inference_request_id, status, model_id, model_specific_inference_request, origin, created_at, updated_at
         """
 
@@ -101,7 +106,12 @@ class InferenceRepositoryPostgres(InferenceRepository):
 
             response_sql = """
             INSERT INTO public.inference_response (inference_request_id,model_specific_inference_response,has_failure,failure_reason)
-            VALUES (:inference_request_id,:model_specific_inference_response::jsonb,:has_failure,:failure_reason)
+            VALUES (
+                :inference_request_id,
+                CAST(:model_specific_inference_response AS jsonb),
+                :has_failure,
+                :failure_reason
+            )
             RETURNING inference_response_id,inference_request_id,model_specific_inference_response,has_failure,failure_reason,created_at,updated_at
             """
             response_param = {

@@ -14,6 +14,9 @@ from model_service.src.model.inference_model import (
 )
 
 MODEL_ID = 'google/efficientnet-b0'
+DELAY = (
+    'model_service.src.controller.inference_controller.process_inference_request.delay'
+)
 
 
 def _request() -> InferenceRequest:
@@ -54,7 +57,7 @@ def test_handle_returns_prediction() -> None:
     )
 
     with patch(
-        'model_service.src.controller.inference_controller.process_inference_request.delay',
+        DELAY,
         return_value=async_result,
     ) as mock_delay:
         response = InferenceController(repository).handle(request)
@@ -76,7 +79,7 @@ def test_handle_returns_gateway_timeout() -> None:
     async_result.get.side_effect = CeleryTimeoutError()
 
     with patch(
-        'model_service.src.controller.inference_controller.process_inference_request.delay',
+        DELAY,
         return_value=async_result,
     ):
         response = InferenceController(repository).handle(request)
@@ -92,7 +95,7 @@ def test_handle_returns_server_error_when_task_returns_none() -> None:
     async_result.get.return_value = None
 
     with patch(
-        'model_service.src.controller.inference_controller.process_inference_request.delay',
+        DELAY,
         return_value=async_result,
     ):
         response = InferenceController(repository).handle(request)

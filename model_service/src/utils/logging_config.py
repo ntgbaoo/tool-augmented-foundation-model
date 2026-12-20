@@ -24,4 +24,9 @@ def configure_logging(level: str | None = None) -> None:
     )
 
     for logger_name in UVICORN_LOGGER_NAMES:
-        logging.getLogger(logger_name).setLevel(logging.CRITICAL)
+        logger = logging.getLogger(logger_name)
+        # uvicorn.error is where unhandled request tracebacks are written.
+        if logger_name == 'uvicorn.error':
+            logger.setLevel(log_level)
+        else:
+            logger.setLevel(logging.CRITICAL)

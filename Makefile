@@ -1,4 +1,4 @@
-.PHONY: chatbot-infra model-service-infra chatbot-api model-service model-service-worker chatbot chatbot-worker chatbot-scheduler chatbot-flower test artifacts frontend sync
+.PHONY: chatbot-infra model-service-infra chatbot-api model-service model-service-worker model-service-integration chatbot chatbot-worker chatbot-scheduler chatbot-flower test artifacts frontend sync
 
 UV = uv run --project chatbot
 
@@ -21,6 +21,9 @@ model-service:
 
 model-service-worker:
 	uv run --project model_service celery -A model_service.src.celery_app:celery worker --loglevel=info --pool=solo
+
+model-service-integration:
+	uv run --project model_service python -m pytest model_service/integration_test -q
 
 chatbot:
 	bash chatbot/scripts/dev-chatbot.sh

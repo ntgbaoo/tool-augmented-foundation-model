@@ -15,6 +15,11 @@ from model_service.src.service.model.model_definition.base import (
 )
 from model_service.src.service.s3.s3_client import S3Client
 
+REGISTERED_MODELS = (
+    'model_service.src.service.model.inference_service'
+    '.DEFAULT_MODEL_REGISTRY.get_registered_model'
+)
+
 
 class FakeResponse(InferenceResponseBase):
     model_id: str = 'fake'
@@ -51,7 +56,7 @@ def _service(model_cls: type[BaseRegisteredModel] = FakeModel) -> InferenceServi
             'model_service.src.service.s3.s3_client.boto3.client',
         ),
         patch(
-            'model_service.src.service.model.inference_service.DEFAULT_MODEL_REGISTRY.get_registered_model',
+            REGISTERED_MODELS,
             return_value=[model_cls],
         ),
     ):
