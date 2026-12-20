@@ -45,7 +45,7 @@ Root files shared by the services are the Makefile and git hooks. Python depende
 ├── chatbot/                         # chat API, worker, Redis, and Postgres
 │   ├── docker-compose.yml
 │   ├── docker-compose.prod.yml
-│   ├── env-template.txt             # copy to the repo-root .env
+│   ├── env-template.txt             # copy to chatbot/.env
 │   ├── pyproject.toml
 │   ├── uv.lock
 │   ├── Dockerfile
@@ -73,10 +73,10 @@ Ruff and mypy run on `chatbot/` and `model_service/`. Pytest runs on `chatbot/` 
 
 Each service loads only its own env file. The same key names (`DB_PORT`, `CELERY_BROKER_URL`) mean different ports in each file.
 
-Chatbot reads the repo-root `.env`:
+Chatbot reads `chatbot/.env`:
 
 ```bash
-cp chatbot/env-template.txt .env
+cp chatbot/env-template.txt chatbot/.env
 ```
 
 Model-service reads `model_service/.env`:
@@ -127,7 +127,7 @@ Set `LOG_LEVEL=INFO` (or `WARNING`) to hide debug logs. Default is `DEBUG`, whic
 
 #### LangSmith tracing (optional)
 
-Add these to `.env` to trace LangChain LLM calls in [LangSmith](https://smith.langchain.com):
+Add these to `chatbot/.env` to trace LangChain LLM calls in [LangSmith](https://smith.langchain.com):
 
 | Variable             | Description                                             |
 | -------------------- | ------------------------------------------------------- |
@@ -145,7 +145,7 @@ LANGSMITH_API_KEY=<your-langsmith-api-key>
 LANGSMITH_PROJECT=<your-project-name>
 ```
 
-LangChain reads these from the environment when the server or Celery worker starts. Restart `make chatbot` after updating `.env`.
+LangChain reads these from the environment when the server or Celery worker starts. Restart `make chatbot` after updating `chatbot/.env`.
 
 Leave `LANGSMITH_TRACING` unset or set to `false` for local dev without LangSmith. Do not commit API keys.
 
@@ -245,7 +245,7 @@ Re-run the same `POST` when:
 - You change `EMBEDDING_CONFIG_PATH` / `chatbot/config/embedding.yaml` (provider or model)
 - The NetworkX allowlist of supported functions changes
 
-Override the YAML path in `.env` if needed:
+Override the YAML path in `chatbot/.env` if needed:
 
 ```bash
 EMBEDDING_CONFIG_PATH=chatbot/config/embedding.yaml
@@ -286,8 +286,8 @@ curl http://localhost:8000/health
 If you only need Postgres without Redis:
 
 ```bash
-docker compose --env-file .env -f chatbot/docker-compose.yml up -d chatbot-db
-docker compose --env-file .env -f docker-compose.yml up -d pgadmin
+docker compose --env-file chatbot/.env -f chatbot/docker-compose.yml up -d chatbot-db
+docker compose --env-file chatbot/.env -f docker-compose.yml up -d pgadmin
 ```
 
 ### Run tests
