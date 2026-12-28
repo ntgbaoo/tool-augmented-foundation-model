@@ -5,47 +5,9 @@ from unittest.mock import MagicMock, patch
 
 from PIL import Image
 
-
-def _install_pandas_stub() -> MagicMock:
-    pandas = MagicMock()
-    sys.modules['pandas'] = pandas
-    return pandas
-
-
-pandas_stub = _install_pandas_stub()
-
-from model_service.src.service.model.model_definition.efficientnet import (  # noqa: E402
+from model_service.src.service.model.model_definition.efficientnet import (
     sagemaker_finetune,
 )
-
-
-class _FakeRows:
-    def __init__(self, records: list[dict[str, str]]) -> None:
-        self._records = records
-        self.iloc = self
-
-    def __len__(self) -> int:
-        return len(self._records)
-
-    def __getitem__(self, index):
-        if index == 'label':
-            return self.label
-        return self._records[index]
-
-    def __iter__(self):
-        return iter(self._records)
-
-    @property
-    def label(self) -> '_FakeLabelColumn':
-        return _FakeLabelColumn([row['label'] for row in self._records])
-
-
-class _FakeLabelColumn:
-    def __init__(self, labels: list[str]) -> None:
-        self._labels = labels
-
-    def unique(self) -> list[str]:
-        return list(dict.fromkeys(self._labels))
 
 
 def test_csv_image_dataset_reads_labels_and_images(tmp_path: Path) -> None:
@@ -53,8 +15,9 @@ def test_csv_image_dataset_reads_labels_and_images(tmp_path: Path) -> None:
     images = dataset_root / 'images'
     images.mkdir(parents=True)
     Image.new('RGB', (2, 2), 'red').save(images / 'cat.png')
-    pandas_stub.read_csv.return_value = _FakeRows(
-        [{'filename': 'cat.png', 'label': 'cat'}]
+    (dataset_root / 'labels.csv').write_text(
+        'filename,label\ncat.png,cat\n',
+        encoding='utf-8',
     )
     processor = MagicMock(
         return_value={'pixel_values': MagicMock(squeeze=lambda *_: 'pixels')}
