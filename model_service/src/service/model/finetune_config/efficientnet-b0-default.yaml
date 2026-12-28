@@ -1,0 +1,16 @@
+model_id: google/efficientnet-b0
+job_name: efficientnet-b0-finetune
+hyperparameters:
+  epochs: 3
+  learning_rate: 0.0001
+  batch_size: 16
+sagemaker_training_job_config:
+  training_image: 763104351884.dkr.ecr.us-east-1.amazonaws.com/huggingface-pytorch-training:2.5.1-transformers4.49.0-gpu-py311-cu124-ubuntu22.04
+  dataset_s3_key: efficientnet/run-12
+  model_s3_key: google/efficientnet-b0
+  instance_type: ml.g4dn.xlarge
+  volume_size_in_gb: 30
+  instance_count: 1
+  max_runtime_in_seconds: 3600
+  use_spot: true
+  approval_status: PendingManualApproval

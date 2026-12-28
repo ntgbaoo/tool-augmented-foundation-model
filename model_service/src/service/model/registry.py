@@ -6,6 +6,7 @@ from pydantic import Field
 
 from model_service.src.service.model.model_definition.base import (
     BaseRegisteredModel,
+    FinetunableModel,
     InferencableModel,
 )
 
@@ -64,6 +65,34 @@ class ModelRegistry:
             cast(type[InferencableModel], model_cls)
             for model_cls in self._model_registry.values()
             if issubclass(model_cls, InferencableModel)
+        ]
+
+    @property
+    def finetune_request_union(self) -> Any:
+        """Return every registered finetune request model as one union."""
+        _ensure_models_loaded()
+        schemas = [
+            model_cls.get_finetune_request_model()
+            for model_cls in self._select_finetunable_models()
+        ]
+        return _build_discriminated_union(schemas)
+
+    @property
+    def finetune_response_union(self) -> Any:
+        """Return every registered finetune response model as one union."""
+        _ensure_models_loaded()
+        schemas = [
+            model_cls.get_finetune_response_model()
+            for model_cls in self._select_finetunable_models()
+        ]
+        return _build_discriminated_union(schemas)
+
+    def _select_finetunable_models(self) -> list[type[FinetunableModel]]:
+        """Return registered classes that can be fine-tuned."""
+        return [
+            cast(type[FinetunableModel], model_cls)
+            for model_cls in self._model_registry.values()
+            if issubclass(model_cls, FinetunableModel)
         ]
 
 
