@@ -86,6 +86,11 @@ def test_finetune_uploads_script_and_starts_training_job(tmp_path: Path) -> None
         training_job_config=request.sagemaker_training_job_config,
         training_hyperparameters={'epochs': 1},
         training_script='sagemaker_finetune.py',
+        tags={
+            'model_id': MODEL_ID,
+            'model_package_group': request.model_package_group,
+            'approval_status': 'PendingManualApproval',
+        },
     )
 
 

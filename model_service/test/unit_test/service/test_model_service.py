@@ -147,6 +147,7 @@ def _finetune_request() -> FinetuneRequest:
         yaml=None,
         model_specific_finetune_request=FakeFinetuneRequest(
             model_id='fake',
+            model_package_group='fake-group',
             job_name='demo job',
             hyperparameters={'epochs': 1},
             sagemaker_training_job_config=_training_config(),
@@ -205,6 +206,7 @@ def test_finetune_start_loads_yaml_config(tmp_path: Path) -> None:
         '\n'.join(
             [
                 'model_id: fake',
+                'model_package_group: fake-group',
                 'job_name: yaml-job',
                 'hyperparameters:',
                 '  epochs: 2',
@@ -247,6 +249,7 @@ def test_finetune_start_rejects_yaml_model_id_mismatch(tmp_path: Path) -> None:
         '\n'.join(
             [
                 'model_id: other',
+                'model_package_group: fake-group',
                 'job_name: yaml-job',
                 'sagemaker_training_job_config:',
                 '  training_image: image',

@@ -9,6 +9,7 @@ MODEL_ID = 'google/efficientnet-b0'
 def _body() -> dict[str, object]:
     return {
         'model_id': MODEL_ID,
+        'model_package_group': 'tafm-efficientnet-b0',
         'job_name': 'job',
         'sagemaker_training_job_config': {
             'training_image': 'image',

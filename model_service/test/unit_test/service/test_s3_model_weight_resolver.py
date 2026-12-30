@@ -196,6 +196,6 @@ def test_helper_time_and_group_name_normalization() -> None:
     assert aware.tzinfo == timezone.utc
     assert (
         S3ModelWeightResolver._model_package_group_name(' google/efficientnet-b0 ')
-        == 'google-efficientnet-b0'
+        == 'tafm-efficientnet-b0'
     )
     assert S3ModelWeightResolver._local_last_modified(Path('/missing')) is None
