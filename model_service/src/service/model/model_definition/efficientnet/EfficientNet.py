@@ -27,6 +27,7 @@ from model_service.src.utils.image_util import decode_image
 from model_service.src.utils.torch_util import get_device
 
 MODEL_ID = 'google/efficientnet-b0'
+MODEL_PACKAGE_GROUP = 'tafm-efficientnet-b0'
 
 
 class EfficientNetInferenceRequest(InferenceRequestBase):
@@ -66,6 +67,11 @@ class EfficientNetFinetuneRequest(FinetuneRequestBase):
     model_id: Literal[MODEL_ID] = Field(  # type: ignore[valid-type]
         default=MODEL_ID,
         description='Model id',
+    )
+    model_package_group: str = Field(
+        default=MODEL_PACKAGE_GROUP,
+        description='SageMaker model package group for EfficientNet-B0',
+        min_length=1,
     )
 
 
@@ -202,6 +208,13 @@ class EfficientNet(BaseRegisteredModel):
             training_job_config=data.sagemaker_training_job_config,
             training_hyperparameters=data.hyperparameters,
             training_script=training_script_path.name,
+            tags={
+                'model_id': data.model_id,
+                'model_package_group': data.model_package_group,
+                'approval_status': (
+                    data.sagemaker_training_job_config.approval_status.value
+                ),
+            },
         )
         return EfficientNetFinetuneResponse(
             model_id=self.get_model_id(),

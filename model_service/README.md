@@ -21,25 +21,27 @@ uv sync --directory model_service
 cp model_service/env-template.txt model_service/.env
 ```
 
-Fill in `model_service/.env`. The template covers the app, Postgres, and Redis. Inference also needs these keys in the same file:
+Fill in `model_service/.env`. The template covers the app, Postgres, Redis, inference, and Lambda deploy.
 
-| Variable                    | Description                                                                                                                       |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `HTTP_SERVER_PORT`          | API port. Default `8001`.                                                                                                         |
-| `LOG_LEVEL`                 | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. Default `DEBUG`.                                                              |
-| `DB_HOST`                   | Postgres host. Default `localhost`.                                                                                               |
-| `DB_PORT`                   | Host port mapped to Postgres. Default `5433`.                                                                                     |
-| `DB_USER`                   | Postgres user. Must match the Compose database.                                                                                   |
-| `DB_PASSWORD`               | Postgres password.                                                                                                                |
-| `DB_NAME`                   | Postgres database name.                                                                                                           |
-| `CELERY_BROKER_URL`         | Redis broker. Default `redis://localhost:6380/0`.                                                                                 |
-| `CELERY_RESULT_BACKEND`     | Celery result backend. Default is the same Redis URL.                                                                             |
-| `AWS_ACCESS_KEY_ID`         | Credential used by boto3.                                                                                                         |
-| `AWS_SECRET_ACCESS_KEY`     | Credential used by boto3.                                                                                                         |
-| `AWS_REGION`                | Region of the inference bucket, for example `us-east-1`.                                                                          |
-| `S3_BUCKET_NAME`            | Bucket the worker reads images from.                                                                                              |
-| `PUBLISHED_MEDIA_S3_PREFIX` | Optional media prefix. Default `local/published_media`. Integration tests upload under `model-service-integration-test/` instead. |
-| `PRETRAIN_MODELS_PATH`      | Local weight directory. Default `model_service/pretrain_models`.                                                                  |
+| Variable                          | Description                                                                                                                       |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `HTTP_SERVER_PORT`                | API port. Default `8001`.                                                                                                         |
+| `LOG_LEVEL`                       | `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. Default `DEBUG`.                                                              |
+| `DB_HOST`                         | Postgres host. Default `localhost`.                                                                                               |
+| `DB_PORT`                         | Host port mapped to Postgres. Default `5433`.                                                                                     |
+| `DB_USER`                         | Postgres user. Must match the Compose database.                                                                                   |
+| `DB_PASSWORD`                     | Postgres password.                                                                                                                |
+| `DB_NAME`                         | Postgres database name.                                                                                                           |
+| `CELERY_BROKER_URL`               | Redis broker. Default `redis://localhost:6380/0`.                                                                                 |
+| `CELERY_RESULT_BACKEND`           | Celery result backend. Default is the same Redis URL.                                                                             |
+| `AWS_ACCESS_KEY_ID`               | Credential used by boto3.                                                                                                         |
+| `AWS_SECRET_ACCESS_KEY`           | Credential used by boto3.                                                                                                         |
+| `AWS_REGION`                      | Region of the inference bucket, for example `us-east-1`.                                                                          |
+| `S3_BUCKET_NAME`                  | Bucket the worker reads images from.                                                                                              |
+| `PUBLISHED_MEDIA_S3_PREFIX`       | Optional media prefix. Default `local/published_media`. Integration tests upload under `model-service-integration-test/` instead. |
+| `PRETRAIN_MODELS_PATH`            | Local weight directory. Default `model_service/pretrain_models`.                                                                  |
+| `LAMBDA_REGISTER_ROLE_ARN`        | Execution role for the fine-tune register Lambda. Required by `deploy_lambdas.py`.                                                |
+| `LAMBDA_REGISTER_INFERENCE_IMAGE` | Inference image URI stored on registered model packages.                                                                          |
 
 Do not commit `.env`.
 
@@ -77,6 +79,32 @@ The worker is ready when its log lists:
 `POST /inference` returns 500 if that task is missing. Restart the worker after pulling task changes.
 
 Stop each process with Ctrl+C. `make model-service-infra` leaves the database and Redis running.
+
+## Deploy Lambda functions
+
+`model_service/scripts/deploy_lambdas.py` creates or updates every Lambda marked with `@register_lambda`. It reads AWS keys and Lambda settings from `model_service/.env`.
+
+Layout:
+
+```text
+model_service/src/service/aws_lambda/
+├── definitions/     # deploy config classes
+├── script/          # handler files zipped to AWS
+├── base.py
+├── registry.py
+└── deployer.py
+model_service/scripts/deploy_lambdas.py
+```
+
+Each definition points at one handler in `script/`. The AWS function name is the handler file stem, and the handler is `<stem>.handler`. `tafm_register_finetune.py` deploys as function `tafm_register_finetune`.
+
+From the repository root:
+
+```bash
+uv run --project model_service python model_service/scripts/deploy_lambdas.py
+```
+
+The script prints `Created` or `Updated` for each registered function. Adding another Lambda is described in [CONTRIBUTE.md](CONTRIBUTE.md).
 
 ## Available models
 

@@ -49,6 +49,10 @@ class FinetuneRequestBase(BaseModel):
     """Fields shared by every model-specific finetune request."""
 
     model_id: str = Field(description='Model id')
+    model_package_group: str = Field(
+        description='SageMaker model package group that receives the trained artifact',
+        min_length=1,
+    )
     job_name: str = Field(description='Name of the finetune job')
     hyperparameters: dict[str, Any] = Field(
         default_factory=dict,

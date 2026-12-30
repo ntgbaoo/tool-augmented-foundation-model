@@ -263,8 +263,11 @@ class S3ModelWeightResolver:
 
     @staticmethod
     def _model_package_group_name(model_id: str) -> str:
-        """Return a SageMaker-safe model package group name."""
-        return model_id.strip().replace('/', '-')
+        """Return the SageMaker model package group for ``model_id``."""
+        normalized = model_id.strip()
+        if normalized == 'google/efficientnet-b0':
+            return 'tafm-efficientnet-b0'
+        return normalized.replace('/', '-')
 
     @staticmethod
     def _local_last_modified(local_dir_path: Path) -> Optional[datetime]:

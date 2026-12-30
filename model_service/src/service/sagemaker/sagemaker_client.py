@@ -180,6 +180,7 @@ class SageMakerClient:
         training_job_config: SageMakerTrainingJobConfig,
         training_hyperparameters: dict[str, Any],
         training_script: str,
+        tags: dict[str, str] | None = None,
     ) -> None:
         """Start a SageMaker training job for a fine-tune request.
 
@@ -188,6 +189,7 @@ class SageMakerClient:
             training_job_config: Instance, dataset, and stopping settings.
             training_hyperparameters: Hyperparameters forwarded to the training script.
             training_script: File name of the script inside the submit archive.
+            tags: Optional SageMaker tags written on the training job.
 
         Raises:
             SageMakerException: If spot wait time is invalid or the create call fails.
@@ -218,15 +220,15 @@ class SageMakerClient:
                     )
                 stopping_condition['MaxWaitTimeInSeconds'] = max_wait_time
 
-            self._sagemaker_client.create_training_job(
-                TrainingJobName=training_job_name,
-                RoleArn=self._sagemaker_role_arn,
-                AlgorithmSpecification={
+            create_kwargs: dict[str, Any] = {
+                'TrainingJobName': training_job_name,
+                'RoleArn': self._sagemaker_role_arn,
+                'AlgorithmSpecification': {
                     'TrainingImage': training_job_config.training_image,
                     'TrainingInputMode': 'File',
                 },
-                HyperParameters=hyperparameters,
-                InputDataConfig=[
+                'HyperParameters': hyperparameters,
+                'InputDataConfig': [
                     {
                         'ChannelName': 'training',
                         'DataSource': {
@@ -254,15 +256,20 @@ class SageMakerClient:
                         },
                     },
                 ],
-                OutputDataConfig={'S3OutputPath': self._root_s3_output},
-                ResourceConfig={
+                'OutputDataConfig': {'S3OutputPath': self._root_s3_output},
+                'ResourceConfig': {
                     'InstanceType': training_job_config.instance_type,
                     'InstanceCount': training_job_config.instance_count,
                     'VolumeSizeInGB': training_job_config.volume_size_in_gb,
                 },
-                StoppingCondition=stopping_condition,
-                EnableManagedSpotTraining=training_job_config.use_spot,
-            )
+                'StoppingCondition': stopping_condition,
+                'EnableManagedSpotTraining': training_job_config.use_spot,
+            }
+            if tags:
+                create_kwargs['Tags'] = [
+                    {'Key': key, 'Value': value} for key, value in tags.items()
+                ]
+            self._sagemaker_client.create_training_job(**create_kwargs)
 
         self._try_catch('create training job', _execute)
 

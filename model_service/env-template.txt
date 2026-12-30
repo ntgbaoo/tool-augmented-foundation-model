@@ -12,3 +12,7 @@ DB_NAME=
 # Celery (Redis broker and result backend). Host port 6380.
 CELERY_BROKER_URL=redis://localhost:6380/0
 CELERY_RESULT_BACKEND=redis://localhost:6380/0
+
+# Lambda. Used by scripts/deploy_lambdas.py
+LAMBDA_REGISTER_ROLE_ARN=
+LAMBDA_REGISTER_INFERENCE_IMAGE=763104351884.dkr.ecr.us-east-1.amazonaws.com/huggingface-pytorch-inference:2.6.0-transformers4.51.3-cpu-py312-ubuntu22.04

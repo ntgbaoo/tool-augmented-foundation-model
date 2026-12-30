@@ -1,4 +1,5 @@
 model_id: google/efficientnet-b0
+model_package_group: tafm-efficientnet-b0
 job_name: efficientnet-b0-finetune
 hyperparameters:
   epochs: 3
