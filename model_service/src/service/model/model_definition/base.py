@@ -1,7 +1,12 @@
 from abc import ABC, abstractmethod
-from typing import Protocol, runtime_checkable
+from pathlib import Path
+from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from model_service.src.service.sagemaker.sagemaker_model import (
+    SageMakerTrainingJobConfig,
+)
 
 
 class InferenceRequestBase(BaseModel):
@@ -40,6 +45,31 @@ class InferencableModel(Protocol):
         ...
 
 
+class FinetuneRequestBase(BaseModel):
+    """Fields shared by every model-specific finetune request."""
+
+    model_id: str = Field(description='Model id')
+    model_package_group: str = Field(
+        description='SageMaker model package group that receives the trained artifact',
+        min_length=1,
+    )
+    job_name: str = Field(description='Name of the finetune job')
+    hyperparameters: dict[str, Any] = Field(
+        default_factory=dict,
+        description='Finetune hyperparameters',
+    )
+    sagemaker_training_job_config: SageMakerTrainingJobConfig = Field(
+        description='SageMaker training job configuration',
+    )
+
+
+class FinetuneResponseBase(BaseModel):
+    """Fields shared by every model-specific finetune response."""
+
+    model_id: str = Field(description='Model id')
+    job_name: str = Field(description='Name of finetune job')
+
+
 @runtime_checkable
 class FinetunableModel(Protocol):
     """A registered model that can be finetuned."""
@@ -49,8 +79,23 @@ class FinetunableModel(Protocol):
         """Return the id clients send to select this model."""
         ...
 
-    def finetune(self, data: BaseModel) -> BaseModel:
+    @classmethod
+    def get_sagemaker_finetune_script_path(cls) -> Path:
+        """Return the local SageMaker fine-tune script for this model."""
+        ...
+
+    def finetune(self, data: FinetuneRequestBase) -> FinetuneResponseBase:
         """Finetune the model and return the training result."""
+        ...
+
+    @classmethod
+    def get_finetune_request_model(cls) -> type[FinetuneRequestBase]:
+        """Return the Pydantic finetune request model for this model."""
+        ...
+
+    @classmethod
+    def get_finetune_response_model(cls) -> type[FinetuneResponseBase]:
+        """Return the Pydantic finetune response model for this model."""
         ...
 
 

@@ -3,6 +3,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI
 
+from model_service.src.controller.finetune_controller import FinetuneController
 from model_service.src.controller.health_check_controller import HealthyCheckController
 from model_service.src.controller.inference_controller import InferenceController
 from model_service.src.db.schema_migration import ensure_schema
@@ -22,6 +23,10 @@ def create_app() -> FastAPI:
         HealthyCheckController(),
         InferenceController(
             inference_repository=service_container.inference_repository
+        ),
+        FinetuneController(
+            model_service=service_container.inference_service,
+            api_token=GLOBAL_CONFIG.finetune_api_token,
         ),
     ]
 

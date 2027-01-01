@@ -69,6 +69,36 @@ class GlobalConfig:
             'PUBLISHED_MEDIA_S3_PREFIX', 'local/published_media'
         )
         self.s3_bucket_name = os.getenv('S3_BUCKET_NAME', '')
+        self.model_weights_s3_prefix = os.getenv('MODEL_WEIGHTS_S3_PREFIX', 'models')
+        self.finetune_dataset_s3_prefix = os.getenv(
+            'FINETUNE_DATASET_S3_PREFIX',
+            'datasets',
+        )
+        self.sagemaker_submit_s3_prefix = os.getenv(
+            'SAGEMAKER_SUBMIT_S3_PREFIX',
+            'local/sagemaker/submit',
+        )
+        self.sagemaker_output_s3_prefix = os.getenv(
+            'SAGEMAKER_OUTPUT_S3_PREFIX',
+            'local/sagemaker/output',
+        )
+
+        # SageMaker
+        self.sagemaker_role_arn = os.getenv('SAGEMAKER_ROLE_ARN', '')
+
+        # Models
+        self.finetune_api_token = os.getenv('FINETUNE_API_TOKEN', '')
+        finetune_configs_path = Path(
+            os.getenv(
+                'FINETUNE_CONFIGS_PATH',
+                'model_service/src/service/model/finetune_config',
+            )
+        )
+        if not finetune_configs_path.is_absolute():
+            finetune_configs_path = (
+                Path(__file__).resolve().parents[2] / finetune_configs_path
+            )
+        self.finetune_configs_path = finetune_configs_path
 
     @property
     def postgres_database_url(self) -> str:
@@ -78,3 +108,28 @@ class GlobalConfig:
             f'postgresql+psycopg://{self.db_user}:{password}'
             f'@{self.db_host}:{self.db_port}/{self.db_name}'
         )
+
+    def s3_uri(self, key_prefix: str) -> str:
+        """Return a full ``s3://`` URI for a bucket key prefix."""
+        prefix = key_prefix.strip().strip('/')
+        return f's3://{self.s3_bucket_name}/{prefix}'
+
+    @property
+    def model_weights_s3_uri(self) -> str:
+        """Return the S3 URI for registered model weights."""
+        return self.s3_uri(self.model_weights_s3_prefix)
+
+    @property
+    def finetune_dataset_s3_uri(self) -> str:
+        """Return the S3 URI for fine-tune datasets."""
+        return self.s3_uri(self.finetune_dataset_s3_prefix)
+
+    @property
+    def sagemaker_submit_s3_uri(self) -> str:
+        """Return the S3 URI for uploaded SageMaker training scripts."""
+        return self.s3_uri(self.sagemaker_submit_s3_prefix)
+
+    @property
+    def sagemaker_output_s3_uri(self) -> str:
+        """Return the S3 URI for SageMaker training outputs."""
+        return self.s3_uri(self.sagemaker_output_s3_prefix)

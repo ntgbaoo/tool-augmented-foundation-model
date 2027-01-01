@@ -21,6 +21,19 @@ make model-service-worker
 
 After the worker restarts, its log must list the inference task. A new model does not add a Celery task. The existing `process_inference_request` task dispatches on `model_id`.
 
+## Add a Lambda
+
+1. Add a standalone handler at `model_service/src/service/aws_lambda/script/<function_name>.py` with a `handler` function. Keep the file name equal to the AWS function name. The deployer zips only that script, so the handler must run with the Lambda runtime libraries.
+1. Add a `LambdaDefinition` subclass under `model_service/src/service/aws_lambda/definitions/`. Decorate it with `@register_lambda`. Implement `handler_script` so it returns `LAMBDA_SCRIPT_DIR / '<function_name>.py'`. Implement `role_arn` and `environment` from `.env`.
+1. Import the class from `model_service/src/service/aws_lambda/definitions/__init__.py` so registration runs when the deploy script loads.
+1. Deploy every registered function:
+
+```bash
+uv run --project model_service python model_service/scripts/deploy_lambdas.py
+```
+
+`TafmRegisterFinetuneLambda` in `definitions/tafm_register_finetune.py` is the pattern to copy. Runtime, timeout, and memory default to Python 3.11, 60 seconds, and 256 MB on `LambdaDefinition`. Override those class attributes when a function needs different values.
+
 ## Add an integration test
 
 Add one happy-path test per model under `model_service/integration_test/`. Do not put it in `model_service/test/`. CI runs that directory only, and `testpaths` ignores `integration_test`.

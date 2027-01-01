@@ -1,0 +1,17 @@
+model_id: google/efficientnet-b0
+model_package_group: tafm-efficientnet-b0
+job_name: efficientnet-b0-finetune-cpu
+hyperparameters:
+  epochs: 3
+  learning_rate: 0.0001
+  batch_size: 16
+sagemaker_training_job_config:
+  training_image: 763104351884.dkr.ecr.us-east-1.amazonaws.com/pytorch-training:2.5.1-cpu-py311-ubuntu22.04-sagemaker
+  dataset_s3_key: efficientnet
+  model_s3_key: google/efficientnet-b0
+  instance_type: ml.m5.xlarge
+  volume_size_in_gb: 30
+  instance_count: 1
+  max_runtime_in_seconds: 3600
+  use_spot: true
+  approval_status: PendingManualApproval
