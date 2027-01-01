@@ -238,6 +238,9 @@ class EfficientNet(BaseRegisteredModel):
         archive_file.close()
         with tarfile.open(archive_path, 'w:gz') as archive:
             archive.add(training_script_path, arcname=training_script_path.name)
+            requirements_path = training_script_path.with_name('requirements.txt')
+            if requirements_path.is_file():
+                archive.add(requirements_path, arcname='requirements.txt')
         return archive_path
 
     def _sync_model_weights(self) -> Path:
